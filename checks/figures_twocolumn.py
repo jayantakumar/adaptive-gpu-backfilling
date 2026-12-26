@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Column-width vector drawings for the ACM two-column reading edition."""
 from reportlab.pdfgen import canvas
 from reportlab.pdfbase import pdfmetrics

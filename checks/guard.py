@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Stress-test Algorithm 1 at small samples, on an exact integer time lattice."""
 import csv,math
 import numpy as np

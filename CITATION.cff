@@ -2,8 +2,9 @@ cff-version: 1.2.0
 message: "Please cite the working paper when using these results or checks."
 title: "Adaptive GPU backfilling under a delay budget"
 authors:
-  - name: "Anonymous"
+  - name: "Zeno Sama"
 version: "3"
+license: MIT
 date-released: "2026-12-26"
 url: "https://jayantakumar.github.io/adaptive-gpu-backfilling/"
 repository-code: "https://github.com/jayantakumar/adaptive-gpu-backfilling"
@@ -14,9 +15,10 @@ keywords:
   - sample complexity
 preferred-citation:
   type: unpublished
+  license: CC-BY-4.0
   title: "Adaptive GPU backfilling under a delay budget"
   authors:
-    - name: "Anonymous"
+    - name: "Zeno Sama"
   year: 2026
   month: 12
   notes: "Working paper, third revision"

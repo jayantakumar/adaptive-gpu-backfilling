@@ -1,6 +1,6 @@
-\documentclass[sigconf,screen,anonymous,nonacm]{acmart}
+\documentclass[sigconf,screen,nonacm]{acmart}
 % Two-column reading edition of the v3 manuscript.
-% Anonymous ACM conference format, with publication metadata suppressed.
+% SPDX-License-Identifier: CC-BY-4.0
 \usepackage{amsmath,booktabs,array}
 \usepackage{balance}
 \setlength{\emergencystretch}{1.5em}
@@ -22,14 +22,18 @@
 \newcommand{\reflink}[2]{\href{#1}{#2}}
 \newcommand{\ttfile}[1]{\texttt{#1}}
 \input{trace_rows.tex}
+% acmart 1.83 suppresses the PDF author field in nonacm mode.
+\ifdefined\pdfinfo\pdfinfo{/Author (Zeno Sama)}\fi
 \begin{document}
 \title[Adaptive GPU backfilling under a delay budget]{Adaptive GPU backfilling under a delay budget}
-\author{Anonymous}
+\author{Zeno Sama}
+\authornote{Working paper, third revision, 26 December 2026. \copyright\ 2026 Zeno Sama. Paper and figures under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}. \href{https://github.com/jayantakumar/adaptive-gpu-backfilling}{Code} under MIT.}
 \begin{abstract}
 A queued job needs two GPUs and only one is free. A scheduler can run a succession of smaller jobs while it waits. How much runtime history suffices to learn when to stop? We study one protected start, immediate launch decisions and a single probability limit $\epsilon$ on exceeding a specified delay. We give a polynomial-time learner that, with high probability, respects this limit and loses at most $\eta$ in normalized pre-opening service against a distribution-aware scheduler at the same limit. With $b$ running jobs and at most $K$ launches, the individual sample costs are $\widetilde O(b/(\epsilon\eta^2))$ original and $\widetilde O(K/(\epsilon\eta^2))$ extra runtimes, for arbitrary bounded laws including atoms. The rates match separate lower bounds up to logarithms in a small-budget regime that allows short jobs. The proof uses the first two GPU releases and a uniform comparison over prefixes of each possible sequence of extra jobs. At a 1\% limit on a synthetic workload, changing the calibration procedure improves work more than planning ahead. Small historical samples often fail to protect the real budget.
 \end{abstract}
 \keywords{GPU backfilling, queueing theory, constrained optimal stopping, sample complexity}
 \maketitle
+\hypersetup{pdfsubject={Working paper, third revision. CC BY 4.0.}}
 
 \section*{Introduction}
 Suppose a backfill is still running when the first busy GPU becomes free. It might finish a minute later, yet the waiting job might lose only a second. A second GPU release can end the wait. This observation changes both the event a scheduler must predict and the historical data it should collect.

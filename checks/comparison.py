@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Paired comparisons on the same training histories and validation draws."""
 import csv
 import numpy as np

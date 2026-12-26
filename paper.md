@@ -1,6 +1,6 @@
 # Adaptive GPU backfilling under a delay budget
 
-Anonymous · 26 December 2026 · Third revision
+Zeno Sama · 26 December 2026 · Third revision · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 [Read online](https://jayantakumar.github.io/adaptive-gpu-backfilling/) · [PDF](paper.pdf) · [HTML for download](paper.html) · [LaTeX](paper.tex) · [Reproducibility](checks/README.md)
 

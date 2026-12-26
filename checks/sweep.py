@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Fresh paired trials with different menu sizes and risk limits. See checks/README.md."""
 import csv
 import numpy as np

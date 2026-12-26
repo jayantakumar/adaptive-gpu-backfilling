@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Third draft checks. Exact one-sided limits for the compressed step recursion."""
 from fractions import Fraction as F
 from functools import lru_cache

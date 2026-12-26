@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Independent checks for experiment.py. Run with python3 -B check.py.
 
 Uses NumPy and SciPy. Does not write results. HiGHS solves the launch-flow

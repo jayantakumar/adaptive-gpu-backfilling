@@ -21,11 +21,13 @@ author = re.search(r"\\author\{(.+)\}", source)[1]
 revision = "26 December 2026 · Third revision"
 site = "https://jayantakumar.github.io/adaptive-gpu-backfilling/"
 repo = "https://github.com/jayantakumar/adaptive-gpu-backfilling"
+license_url = "https://creativecommons.org/licenses/by/4.0/"
 published = datetime.strptime(revision.split(" · ")[0], "%d %B %Y").date()
 description = ("How much runtime history does a GPU scheduler need to recover idle time "
                "while limiting the risk of delaying a protected job?")
 body = source[source.index(r"\begin{abstract}"):source.index(r"\end{document}")]
 body = re.sub(r"\\keywords\{.*\}", "", body).replace(r"\maketitle", "")
+body = re.sub(r"\\hypersetup\{.*\}", "", body)
 body = body.replace(r"\] ", "\\]\n").replace(r"\balance", "")
 body = body.replace(r"\tracerows", "\n".join(Path("trace_rows.tex").read_text().splitlines()[1:-1]))
 BT = chr(96)
@@ -90,6 +92,7 @@ def article_metadata():
         "url": site,
         "mainEntityOfPage": site,
         "isAccessibleForFree": True,
+        "license": license_url,
         "creativeWorkStatus": "Working paper",
         "encoding": {"@type": "MediaObject", "encodingFormat": "application/pdf",
                      "contentUrl": site + "paper.pdf"},
@@ -402,6 +405,7 @@ class Reader:
             page = (layout.replace("@@TITLE@@", html.escape(title))
                     .replace("@@AUTHOR@@", html.escape(author))
                     .replace("@@SITE@@", site)
+                    .replace("@@LICENSE@@",license_url)
                     .replace("@@REPO@@", repo)
                     .replace("@@DATE@@", published.strftime("%Y/%m/%d"))
                     .replace("@@DESCRIPTION@@", html.escape(description))
@@ -414,7 +418,7 @@ class Reader:
             if "{{" in page or "{%" in page or "@@" in page:
                 raise ValueError("Unresolved template marker or Liquid expression in the HTML")
             return page
-        return (f"# {title}\n\n{author} · {revision}\n\n"
+        return (f"# {title}\n\n{author} · {revision} · [CC BY 4.0]({license_url})\n\n"
                 f"[Read online]({site}) · [PDF](paper.pdf) · [HTML for download](paper.html) · [LaTeX](paper.tex)"
                 " · [Reproducibility](checks/README.md)\n\n"
                 f"## Contents\n\n{contents}\n\n{article}\n")

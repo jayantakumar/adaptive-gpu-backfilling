@@ -1,6 +1,6 @@
 # Adaptive GPU backfilling under a delay budget
 
-**Anonymous** · Working paper · Third revision · 26 December 2026
+**Zeno Sama** · Working paper · Third revision · 26 December 2026
 
 **[Read the paper online](https://jayantakumar.github.io/adaptive-gpu-backfilling/)** · [Two-column PDF](https://jayantakumar.github.io/adaptive-gpu-backfilling/paper.pdf) · [GitHub Markdown](paper.md) · [Offline HTML](paper.html) · [LaTeX](paper.tex) · [Reproduce the results](checks/README.md) · [Citation](CITATION.cff)
 
@@ -44,6 +44,15 @@ At 1%, changing the statistical test gained 1.834 seconds on average, while the 
 The model assumes one discretionary GPU, immediate decisions, independent backfill durations and permanent stopping once the scheduler declines a job. The risk guarantee is marginal. Allowing a scheduler to wait and reconsider changes the problem. The [Helios screen](paper.md#sec-scope) counts compatible trace configurations and cannot establish causal effects or cluster throughput.
 
 This is an AI-assisted working paper. The [Methods section](paper.md#methods) describes the role of generative AI in the research, code, writing and internal reviews. Independent human verification and production evaluation remain outstanding.
+
+## Citation and reuse
+
+> Zeno Sama. [*Adaptive GPU backfilling under a delay budget*](https://jayantakumar.github.io/adaptive-gpu-backfilling/). Working paper, third revision, 26 December 2026.
+
+- **Paper and figures.** The manuscript, reading editions and original figures are available under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). See the [license text](LICENSE).
+- **Code.** The experiments, checks, build tools and HTML reader software use the [MIT License](LICENSES/MIT.txt).
+
+Third-party materials retain their own terms. See [CITATION.cff](CITATION.cff) for machine-readable metadata.
 
 ## Reproduction
 

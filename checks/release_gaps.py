@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Trace compatibility screens, not a counterfactual replay. Record unique matching starts and incumbent gaps."""
 from zipfile import ZipFile
 import argparse

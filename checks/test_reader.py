@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Verify the tracked reading editions using only Python's standard library."""
 from pathlib import Path
 from html.parser import HTMLParser
@@ -54,7 +55,9 @@ def audit(directory):
     assert set(re.findall(r'\]\(#([-\w]+)\)',md))<=set(re.findall(r'<a name="([-\w]+)"',md))
     assert data.counts['math']==md.count(chr(96)*3+'math\n')+md.count('$'+chr(96))
     record=json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page,re.S)[1])
-    assert record['author']['name']==data.meta['citation_author']
+    assert record['author']['name']==data.meta['citation_author']=='Zeno Sama'
+    assert record['license']=='https://creativecommons.org/licenses/by/4.0/'
+    assert 'CC BY 4.0' in md and 'LICENSES/MIT.txt' in page
     assert record['headline']==data.meta['citation_title']==md.splitlines()[0][2:]
     assert record['url']==data.meta['citation_abstract_html_url']
     assert record['encoding']['contentUrl']==data.meta['citation_pdf_url']

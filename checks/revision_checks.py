@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Regression checks for the revised trace, analytical example and two trials."""
 from math import isclose
 import unittest

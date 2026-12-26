@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Exact two-launch arithmetic and finite-law dynamic programming. No simulation."""
 import csv
 from pathlib import Path

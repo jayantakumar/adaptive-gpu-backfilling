@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Two-factor diagnostic of Algorithm 2. Integer lattice, 30 prices and small samples."""
 import csv
 import time

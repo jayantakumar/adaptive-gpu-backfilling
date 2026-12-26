@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Companion experiment on the overlapping integer laws. Not the worst-case learner."""
 import csv
 import numpy as np

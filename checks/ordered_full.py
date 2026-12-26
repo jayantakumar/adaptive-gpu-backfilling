@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Explore the full Algorithm 2 grid with ordered validation below sufficient sizes."""
 import csv,math
 from functools import lru_cache

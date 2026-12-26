@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Trace compatibility screens, not a counterfactual replay. See paper sec. 16."""
 from zipfile import ZipFile
 import argparse
