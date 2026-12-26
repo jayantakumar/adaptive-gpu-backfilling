@@ -1,0 +1,6 @@
+site,wait_gap,handoff_wait_gap,starts,starts_gap,handoff_starts,handoff_starts_gap
+Earth,111,3,1082,411,30,2
+Saturn,840,46,15030,2484,403,157
+Uranus,382,39,1866,705,392,119
+Venus,296,20,2398,1358,425,315
+Combined,1629,108,20376,4958,1250,593

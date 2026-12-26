@@ -1,0 +1,754 @@
+\documentclass[sigconf,screen,anonymous,nonacm]{acmart}
+% Two-column reading edition of the v3 manuscript.
+% Anonymous ACM conference format, with publication metadata suppressed.
+\usepackage{amsmath,booktabs,array}
+\usepackage{balance}
+\setlength{\emergencystretch}{1.5em}
+\citestyle{acmnumeric}
+\settopmatter{printfolios=true}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prb}{\mathbb P}
+\newcommand{\Ind}{\mathbf 1}
+\newcommand{\op}{\mathrm{OPT}}
+\newcommand{\tv}{\operatorname{TV}}
+\newcommand{\var}{\operatorname{Var}}
+\newcommand{\kl}{\operatorname{kl}}
+\newcommand{\EE}{\widehat{\mathbb E}}
+\newcommand{\hatP}{\widehat P}
+\newcommand{\prob}[1]{\Prb\{#1\}}
+\newcommand{\claim}[2]{\par\noindent\textbf{#1} \emph{#2}\par}
+\newcommand{\microhead}[1]{\par\noindent\textbf{#1}\enspace}
+\newcommand{\thd}[1]{\textbf{#1}}
+\newcommand{\reflink}[2]{\href{#1}{#2}}
+\newcommand{\ttfile}[1]{\texttt{#1}}
+\input{trace_rows.tex}
+\begin{document}
+\title[Adaptive GPU backfilling under a delay budget]{Adaptive GPU backfilling under a delay budget}
+\author{Anonymous}
+\begin{abstract}
+A queued job needs two GPUs and only one is free. A scheduler can run a succession of smaller jobs while it waits. How much runtime history suffices to learn when to stop? We study one protected start, immediate launch decisions and a single probability limit $\epsilon$ on exceeding a specified delay. We give a polynomial-time learner that, with high probability, respects this limit and loses at most $\eta$ in normalized pre-opening service against a distribution-aware scheduler at the same limit. With $b$ running jobs and at most $K$ launches, the individual sample costs are $\widetilde O(b/(\epsilon\eta^2))$ original and $\widetilde O(K/(\epsilon\eta^2))$ extra runtimes, for arbitrary bounded laws including atoms. The rates match separate lower bounds up to logarithms in a small-budget regime that allows short jobs. The proof uses the first two GPU releases and a uniform comparison over prefixes of each possible sequence of extra jobs. At a 1\% limit on a synthetic workload, changing the calibration procedure improves work more than planning ahead. Small historical samples often fail to protect the real budget.
+\end{abstract}
+\keywords{GPU backfilling, queueing theory, constrained optimal stopping, sample complexity}
+\maketitle
+
+\section*{Introduction}
+Suppose a backfill is still running when the first busy GPU becomes free. It might finish a minute later, yet the waiting job might lose only a second. A second GPU release can end the wait. This observation changes both the event a scheduler must predict and the historical data it should collect.
+
+A scheduler can launch immediately or stop permanently. It sees completed durations but receives no forecasts or progress signals. Can it learn to compete with a scheduler that knows both duration laws, under the same probability budget for the entire wait?
+
+\microhead{Main result.}
+Theorems~2--4 give separate, nearly matching history requirements. The number of release pairs needed is independent of the launch cap, even in logarithmic terms. Drawing new pairs for every transition would multiply the two costs. Our proof fixes a path of potential extra durations. On this path every policy, even one chosen after seeing the data, selects a prefix. Both the earned service and the violation indicator increase weakly with prefix length. For the extra jobs we bound how much the value function varies as time passes, allowing discontinuities and arbitrarily many decision regions.
+
+\microhead{What adaptive decisions buy.}
+In the five-GPU example in Figure~1, responding to a completed duration raises expected service from 59.44 to 84.34 seconds at a 1\% limit. A one-step rule also attains the optimum. We characterize when this works for every price and exhibit a family where \emph{one change of price} can beat any lottery over fixed prices and caps by a factor of order $1/\epsilon$. We also isolate the effects of menu size, calibration and planning in a finite model.
+\begin{figure}[tbp]
+\includegraphics[width=\linewidth]{figures-twocolumn/frontier.pdf}
+\caption{An exact five-GPU example with two launches. Left, the optimal frontier and the best randomized count fixed in advance. At 1\%, the one-step rule also attains the optimum. Right, the optimal second launch depends nonmonotonically on the first duration. Section~\ref{sec:example} gives the calculation.}
+\Description{The adaptive frontier rises more rapidly than the count frontier. The second launch is allowed at both short and long first durations.}
+\end{figure}
+
+
+\section*{Methods}
+We use finite-horizon proofs, probability flow and paired simulations. A trace screen counts compatible configurations. Sections~\ref{sec:known}--\ref{sec:scope} give protocols and checks.
+
+\microhead{Use of generative AI.}
+A human selected the application and research direction and requested adversarial reviews. AI agents formulated the model and results, developed the proofs, searched the literature, wrote and ran code, produced the figures and text, and simulated the reviews. Independent human verification and a production evaluation remain outstanding.
+\section{One spare GPU and a random opening}
+Backfilling uses capacity that would sit idle until a larger job can start. We isolate one such gap.
+
+\subsection{The experiment}
+At time zero, $b=n-1\ge2$ independent original jobs have just started on $n$ interchangeable GPUs. Each uses one GPU. A protected job needs any two GPUs together. Denote the first two original completion times, counting ties, by $A\le B$. With the spare GPU left idle the protected start is $A$. Couple every policy to those same original durations.
+
+On the spare GPU the controller can launch one extra job now. Whenever an extra completes strictly before $A$, it may launch another immediately. It may stop permanently at any decision. The cap is $K\ge1$ launches. Jobs cannot be interrupted. At and after $A$ there are no new launches, and the protected job starts as soon as two GPUs are free. It wins all ties.
+
+Original durations are i.i.d.\ within their class, as are extra durations $U_i$ within theirs. The classes are independent, with possibly different laws on $[a,H]$, $0<a<H$. There is no interference or progress information. A causal policy may use elapsed time, past completions and independent randomness. Future durations are hidden even from the oracle, which knows their distributions.
+\begin{figure}[tbp]
+\includegraphics[width=\linewidth]{figures-twocolumn/timing.pdf}
+\caption{Two executions with $A=100$ and identical extra jobs. When $B=115$, the protected job starts after 15 seconds of additional waiting. When $B=190$, it waits 90 extra seconds. Both recover 100 GPU-seconds before $A$. Only the second breaches a 60-second allowance.}
+\Description{Two timelines share the first release but differ in the second release.}
+\end{figure}
+
+\subsection{Work and harm on the same path}
+Write $T$ for the protected start, $W$ for time spent on extra jobs before $A$, and $\Delta\ge0$ for an allowed delay. Define
+\begin{equation}
+ \begin{gathered}
+ v(\pi)=\E_\pi W/H,\quad R(\pi)=\prob{T>A+\Delta},\\
+ \op(c)=\sup_{\pi:R(\pi)\le c}v(\pi).
+ \end{gathered}
+ \label{eq:target}
+\end{equation}
+Work includes partial service. Crediting service after $A$ could reward making the protected job wait. The risk in~\eqref{eq:target} averages over a fresh episode, including the policy's randomization. It is a single budget for the entire wait. It need not hold conditional on every history. It leaves delays of at most $\Delta$ unrestricted.
+
+The statistical model assumes fresh independent originals. The control reduction needs only an ordered pair $(A,B)$ independent of the extras. Section~\ref{sec:scope} uses this observation for running jobs of different ages and widths.
+
+
+\section{A stopping rule for known runtime laws}
+\microhead{Virtual path.}
+Write $S_j=\sum_{i=1}^j U_i$ and $S_0=0$. Run the controller as if no original had finished. Its intended count $N\le K$ is a stopping time for the extras and its random seed. Fix a measurable action on every history, using the same extension across laws. Before $A$ the actual and virtual observations agree. Conversely, execute any such stopping time until $A$ and let any job already launched finish. Thus the virtual formulation covers every allowed policy.
+
+The spare GPU works continuously up to $\min(S_N,A)$. If $S_j<A<S_{j+1}$ for $j<N$, then $T=\min(S_{j+1},B)$. Otherwise $T=A$. At most one interval contains $A$ strictly, so
+\begin{equation}
+ \begin{aligned}
+ W &=\min(S_N,A),\\
+ \Ind_{\{T>A+\Delta\}}&=\sum_{j<N}\Ind_{\{S_j<A,\ S_{j+1}>A+\Delta,\ B>A+\Delta\}} .
+ \end{aligned}
+ \label{eq:path}
+\end{equation}
+Testing $S_N>A+\Delta$ alone would count virtual jobs that never ran. For a new extra $U$ of law $P$, set $Pf(t+\cdot)=\E f(t+U)$ and define
+\begin{equation}
+ \begin{aligned}
+ g(t)&=\E\min(t,A)/H,\\
+ p(t)&=\prob{t<A,\ t+U>A+\Delta,\ B>A+\Delta}.
+ \end{aligned}
+ \label{eq:gp}
+\end{equation}
+Conditioning on the virtual past gives
+\[
+ v=\E g(S_N),\qquad R=\E\sum_{j<N}p(S_j).
+\] These quantities already account for survival. A second survival factor would bias both.
+
+\claim{Theorem 1. Known laws.}{At price $\lambda\ge0$ let $V_0^\lambda=g$ and
+\begin{equation}
+ V_k^\lambda(t)=\max\{g(t),\ PV_{k-1}^\lambda(t+\cdot)-\lambda p(t)\}.
+ \label{eq:dp}
+\end{equation}
+For $0<c\le1$ the optimum equals $\min_{0\le\lambda\le1/c}\{V_K^\lambda(0)+\lambda c\}$. At a minimizing price it suffices to mix two deterministic policies once at the start. Both maximize~\eqref{eq:dp}. One stops at every tie and the other continues at every tie before $H$.}
+
+\microhead{Proof.}
+Induction gives $V_K^\lambda(0)=\sup_\pi(v-\lambda R)$. Stopping at $t\ge H$ is harmless. For any virtual starting state the expected charge before multiplying by price is at most one by~\eqref{eq:path}. Thus each value is convex, nonincreasing and 1-Lipschitz in price. The dual objective upper-bounds $\op(c)$, has value at most one at zero and exceeds one beyond $1/c$.
+
+At each state the right price derivative is minus the risk under the stop-at-ties policy. Its left derivative at positive prices is minus the risk under the continue-at-ties policy. Indeed both derivatives start at zero for $k=0$. Bounded difference quotients permit differentiation through $P$. On continuation the risk adds $p(t)$, while stopping costs zero. At equality the continuation value is nonincreasing in price, so the right derivative takes the stopping branch and the left takes continuation.
+
+At a positive minimizer the two risks therefore bracket $c$. Randomize to attain $c$, or choose either policy if both attain it. At zero the right derivative gives a feasible strict rule. In both cases the policy attains the upper bound. \hfill$\square$
+
+For $c=0$, permit continuation only where $p(t)=0$. Nonnegativity of each summand makes this restriction necessary almost surely and sufficient. Randomized constrained stopping is classical~\cite{b1}. Here the reduction identifies the charges and the two tie rules.
+
+
+
+\section{When does one-step pricing suffice?}\label{sec:local}
+Use seconds here and in the next two sections. The unconditional work increment from one launch is
+\[
+ r(t)=\E\min(U,(A-t)_+)=H(Pg(t+\cdot)-g(t)).
+\] Let $\lambda$ now be a price in seconds per unit risk. A \emph{local} rule accepts if $r(t)-\lambda p(t)>0$. Its weak version accepts ties at live states. Write
+\[
+ c(t)=\frac{p(t)}{r(t)}\quad\text{when }r(t)>0,\qquad
+ c(t)=+\infty\quad\text{otherwise}.
+\]
+A zero-work state and all its successors are dead. Define the incremental optimal value $D_k$ relative to stopping now, in seconds. From~\eqref{eq:dp} it satisfies
+\[
+ D_0(t)=0,\qquad D_k(t)=[r(t)-\lambda p(t)+P D_{k-1}(t+\cdot)]_+.
+\]
+The final term is the value of retaining an option to launch again. This is the quantity omitted by a local rule.
+
+\claim{Proposition 1. A same-price characterization.}{For $K\ge2$, the strict local rule optimizes every priced virtual subproblem, for all $t\ge0$, $1\le k\le K$ and $\lambda\ge0$, if and only if
+\begin{equation}
+ \Prb\{c(t+U)\ge c(t)\}=1\qquad\text{for each fixed }t\ge0 .
+ \label{eq:local}
+\end{equation}
+Under this condition the two local tie rules suffice for every positive budget.}
+
+\microhead{Proof.}
+If a live state has nonpositive immediate gain,~\eqref{eq:local} makes every later gain nonpositive almost surely. Iterate by conditioning on the current state and using independence of the next duration. Thus rejecting is optimal there. A positive immediate gain makes accepting strictly better. Equality leaves zero future value and permits either tie convention. This is the monotone one-stage stopping argument~\cite{b13} with the two tie rules of Theorem~1.
+
+Conversely, a drop with positive probability at $t$ implies $r(t),p(t)>0$. At $\lambda_0=r(t)/p(t)$ the current launch breaks even but
+\[
+ \E [r(t+U)-\lambda_0 p(t+U)]_+>0 .
+\]
+Continuity in the price gives a slightly higher price with a strictly negative immediate gain and a strictly positive two-step gain. Local stops too early. This proves the equivalence. A drop at one state alone says little about retuning a price from time zero. \hfill$\square$
+
+\subsection{A condition on the service laws}
+At $\Delta=0$, let originals be absolutely continuous with increasing hazard $h_F=f/\bar F$ and let the extra survival $\bar G$ be log-concave. For live $t$, integrating the unique first release in~\eqref{eq:gp} gives
+\[
+ c(t)=b\,\E_{\mu_t} h_F(x),\qquad
+ \mu_t(dx)\ \propto\ \Ind_{\{x>t\}}\bar F(x)^b\bar G(x-t)\,dx .
+\]
+For $s>t$, $\bar G(x-s)/\bar G(x-t)$ increases weakly on the common support by log-concavity. Both support endpoints move weakly right. The two normalized densities therefore cross at most once from lower to higher, so the expectation of an increasing hazard rises. This proves~\eqref{eq:local}. For positive allowances a bounded law can have $p(t)=0$ near its endpoint despite positive work. The corollary is specific to zero allowance.
+
+
+
+\section{The cost of committing to a single price}\label{sec:gap}
+A stronger baseline can pick an arbitrary price and a cap from zero to $K$ jointly at random before the episode. It uses the chosen local rule until stopping or reaching its cap. This includes all randomized counts via price zero. Denote its best feasible expected work in seconds by $L(\epsilon)$.
+
+\claim{Proposition 2. Separation.}{For $0<\epsilon\le1$,
+$H\op(\epsilon)\le L(\epsilon)/\epsilon$.
+There are absolutely continuous examples with $b=2$, $K=m^2$ and $\epsilon=\Theta(1/m)$ where $H\op(\epsilon)/L(\epsilon)=\Theta(m)$. A local rule that changes price once already attains this order of improvement.}
+
+\microhead{Proof.}
+Filling to $K$ maximizes work pathwise. Doing so with probability $\epsilon$ and stopping otherwise gives the universal bound.
+
+For integer $m\ge3$ take $\Delta=.5$, $H=2K+.02$ and $U=1+.4D+Z$, where $D$ is a Bernoulli mark with probability $1/m$ and $Z$ is independently uniform on $[0,.01/K]$. Each extra draws fresh variables. At the next decision the completed duration reveals its mark. Each original independently chooses a row below, then a uniform duration in the specified interval.
+\begin{center}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llr@{}}
+\toprule
+\thd{Band}&\thd{Interval (seconds)}&\thd{Mass per interval}\\
+\midrule
+Early & $[.20,.22]$ & $a_0=1/(8m)$\\
+Middle & $[j+.20,j+.22]$, $m\le j<2m$ & $q=1/(64m)$\\
+Terminal & $[2K,2K+.02]$ & $Q=1-a_0-mq>.94$\\
+\bottomrule
+\end{tabular*}
+\end{center}
+The first launch costs $p_0=2a_0(1-a_0)$ in risk. Set $\epsilon=p_0+2q$. A later launch can threaten at most one middle band since its dangerous interval $(t,t+U-\Delta)$ has length below $.98$. The early band is past and no launch reaches the terminal band. Hence $p(t)\le2q$ and $r(t)\ge Q^2$ at every later reachable start, the latter by considering two terminal originals. Since $2q/Q^2<p_0/1.41\le p_0/r(0)$, any fixed price accepting the first launch accepts every later one up to the cap.
+
+\microhead{Upper bound on the baseline.}
+Every count of at least $2m$ incurs risk at least $2mqQ/16$. Indeed, with probability $(1-1/m)^{2m}\ge1/16$ there are no marks in the first $2m$ draws. With one middle and one terminal original this causes a violation, since $S_j\le j+.01$ and $S_{j+1}\ge j+1$. Feasibility bounds the weight on such counts by $16\epsilon/(2mqQ)$. Therefore $L(\epsilon)\le1.41[2m+16\epsilon K/(2mqQ)]=O(m)$.
+
+\microhead{One price change suffices.}
+Launch once unconditionally. Thereafter use the strict local rule with price $\lambda=5m/(12q)$ until the cap. Fix the virtual durations. Each elapsed time belongs to $.2\mathbb Z+[0,.01]$. Suppose an accepted step from $t$ to $s$ could threaten middle band $j$, so $t<j+.22$ and $s>j+.70$.
+
+If $s\ge j+1.20$, then $t\ge j-.21$. The grid implies $t\in[j-.20,j+.21]$. At least half the band lies after $t$, and even the shortest possible extra finishes after $j+.72$. With the other original terminal this gives $p(t)\ge qQ$. But $\lambda qQ\ge5\cdot3\cdot.94/12>1.17$ while $r(t)\le\E U<1.135$, contradicting acceptance. Thus $s$ lies in $[j+.80,j+.81]$ or $[j+1,j+1.01]$. If $j+1$ is a middle band, the next start has $p(s)\ge2qQ$ and is rejected. Otherwise all middle bands are past. Only one accepted step after the first can threaten any band. Conditional on this virtual path its additional risk is at most $2q$, proving feasibility.
+
+With probability $(1-1/m)^{2m-1}\ge1/16$ there is one mark in the first $m$ draws and none in the next $m$. Through draw $m-1$ virtual completions precede the middle bands. From draw $m$ through $2m$ they lie in $[j+.40,j+.41]$ at draw $j$. At each start after the first on this path, an unmarked next duration cannot violate. Only a mark can threaten a band, so $p(t)\le2q/m$ and $\lambda p(t)\le5/6<Q^2\le r(t)$. After $2m$ no middle band remains. The rule fills to $K$. Accounting for the probability of two terminal originals as well, the expected contribution is at least $KQ^2/16$. \hfill$\square$
+
+The gap concerns the restriction to one fixed price. Both prices above can be set before any durations are observed. No continuation values are needed on this family. The diverging ratio requires a growing cap, narrowing bands and shrinking budget.
+
+\section{Why the optimal launch set can split}\label{sec:example}
+Consider $b=4$, $K=2$ and $\Delta=60$ seconds. Draw independently and uniformly within each chosen band. Originals use $[99,101]$ with probability .10 and $[189,191]$ otherwise. Extras use $[24,26]$, $[84,86]$ and $[169,171]$ with probabilities $w=.49$, $w=.49$ and $h=.02$.
+
+Let $J$ count early originals. Then $J\sim\mathrm{Bin}(4,.1)$, $l=\Prb(J=0)=.6561$, and $c_1=\Prb(J=1)=.2916$. A long delay requires $J=1$. The mean minimum of $j$ uniforms on $[z,z+2]$ is $z+2/(j+1)$, so
+\[
+ \begin{aligned}
+ e_0&=\E[A\Ind_{\{J>0\}}]\\
+    &=\sum_{j=1}^4\Prb(J=j)\left(99+\frac{2}{j+1}\right)=34.37194,\\
+ \E A&=e_0+189.4l.
+ \end{aligned}
+\]
+Launching once earns $110w+h(170l+e_0)=56.8181788$ with risk $P_0=c_1h=.005832$. After virtual duration $t$ a second launch adds $r(t)=\E\min(U,(A-t)_+)$ and $p(t)$.
+
+\begin{center}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llr@{}}
+\toprule
+\thd{Duration $t$} & \thd{Extra work $r(t)$} & \thd{Added risk $p(t)$}\\
+\midrule
+$[24,26]$ & $55.0672972-.188511(t-24)$ & $.005832$\\
+$[84,86]$ & $42.2311888-.357022(t-84)$ & $.148716$\\
+$[169,171]$ & $.6561(189.4-t)$ & $0$\\
+\bottomrule
+\end{tabular*}
+\end{center}
+The first row averages $25$, $e_0-(1-l)t+85l$ and $\E A-t$. For the middle row replace $25$ by $e_0-(1-l)t+25l$. For the longest row only $J=0$ reaches the decision. On $J=1$ only a longest second job violates after a short first. Either longer band violates after a middle first.
+
+\subsection{Allocating risk}
+Bundle launch one with the free longest continuation for $B_0=56.8181788+hl(189.4-170)=57.0727456$ at risk $P_0$. The potential draw $U_1$ is independent of launch one, so $z(t)=\Prb(N\ge2\mid U_1=t)\le q$, where $q$ is the first launch probability. Relax $z\le q$ to $z\le1$. Descending work per unit risk solves the relaxation by maximizing net gain at the cutoff price.
+
+The base ratio $B_0/P_0\approx9786.14$ exceeds all short ratios (9377 to 9443), followed by middle ratios below 284. Ratios decrease within bands. Filling the base first respects $z\le q$. At 1\% take all shorts and the leftmost fraction
+\[
+ f=\frac{.01-.005832-.00285768}{.07287084}=.0179814\ldots
+\]
+of the middle band. Integrating the affine rows gives $B_0+w r(25)+wf r(84+f)=84.33539$ seconds. A single elapsed cutoff misses the last band and sacrifices only .25457 seconds. A reached middle state selected for launch carries 14.8716\% conditional violation risk despite the 1\% episode budget.
+
+The count frontier joins three points in risk and work,
+\[
+ (0,0),\quad (.005832,56.81818),\quad (.08156052,104.48169),
+\]
+yielding $59.44152$ seconds. The chance of any delay rises from 2.23\% to 11.55\%.
+
+\microhead{Local attains the optimum.}
+Launch one alone has ratio $56.8181788/P_0>9742$. Price 9500 buys just the bundle. Mix with stop at smaller budgets, then lower the price to admit both bands in order. Retuning succeeds despite a ratio drop on the longest branch.
+
+
+
+\section{Which results follow from prior work?}\label{sec:prior}
+Our focus is exact feasibility and separate sample costs without dependence on the number of distinct service times.
+
+\subsection{The single launch and the priced recursion}
+Nissimov and Feitelson~\cite[p.~107]{b2} estimate how likely a candidate is to postpone the first job. In their release-count criterion set $c_q=1$ and $c=2$. For positive runtimes at time zero the event is $A<U,\ B>A$, precisely~\eqref{eq:gp} with $\Delta=0$. The issue here is how to spend one probability budget over an adaptive sequence of launches. Estimated walltime overruns~\cite{b3} can occur even when another GPU frees in time. The steady-state frontier of Wang and Grosof~\cite{b4} instead relates throughput and mean response under an ongoing stream of large jobs.
+
+Once~\eqref{eq:path} is available, Theorem~1 is an application of randomized constrained stopping~\cite{b1}. Even the existence of a two-policy mixture follows from~\cite[Theorem~2]{b5}. Add the remaining horizon to the state, charge $1-g$ on termination and $p$ on continuation, and absorb on stopping. The former is continuous and the latter lower semicontinuous by Fatou's lemma for open-interval indicators. The transition is weakly continuous and the finite horizon bounds occupation mass. The direct proof specifies the two policies and handles atoms.
+
+\subsection{An explicit finite-alphabet benchmark}
+Suppose each class has at most $s_X,s_U$ possible durations, respectively. By~\cite[Lemma~6]{b7}, empirical marginal laws have squared Hellinger errors of order $s_i/m_i$ up to logarithms with high probability. For independent potential outcomes over a whole episode, tensorization yields
+\[
+ d_{\rm Hel}^2(\mathcal P,\widehat{\mathcal P})
+ \ \le\ b\,d_{\rm Hel}^2(F,\widehat F)+K\,d_{\rm Hel}^2(G,\widehat G)
+ \ =\ \widetilde O\!\left(\frac{bs_X}{m_X}+\frac{Ks_U}{m_U}\right).
+\]
+Here $F,G$ are the original and extra laws. Include an identical independent policy seed in both measures. The reverse triangle inequality for square-root densities restricted to any event bounds the difference of square roots of its probabilities by a constant times $d_{\rm Hel}$. Thus distance at most a small constant times $\eta\sqrt\epsilon$ gives uniform risk errors $O(\eta\epsilon)$ near the budget. Bounded work is controlled by total variation. Tightening the empirical budget and mixing the comparator with stopping as in Section~\ref{sec:pairs} gives the sample powers on fixed alphabets. These observations are a consequence of~\cite{b7}. With continuous laws the empirical measure is singular and this argument fails.
+
+\subsection{Learning with a shared input law}
+The continuation transition has known drift $t$ and an additive disturbance $U$. Alharbi et al.~\cite{b17} exploit precisely this type of shared disturbance for online Q-learning in finite episodic models. Their known-drift result bounds regret. Here the time state can be continuous and the output must satisfy a population constraint. Shared exogenous observations already appear in~\cite[Theorem~5]{b14}, whose online regret bound involves effective rank. Distinct service times can lead to distinct states after launch one. Pla et al.~\cite[Theorem~1]{b15} obtain context-count independent rates up to logs for discounted tabular control with contexts revealed before acting. The next runtime here is hidden until after launch. Vaswani et al.~\cite{b16} study strict feasibility in discounted constrained models. Here we use an uncountable time state and a rare binary charge. Its small mean saves one power of inverse risk in concentration.
+
+Trajectory reuse~\cite{b6} and risk calibration~\cite{b12} motivate the finite menus in Section~\ref{sec:cal}. At $K=2$ an unrestricted policy can choose any measurable set of first durations for continuation.
+
+\subsection{Why counting value regions can fail}
+Harada et al.~\cite[Assumption~3.1 and Theorem~3.2]{b8} control regret using the smaller of support size and the number of intervals needed for superlevel sets of continuation values. Their scheduling example uses known deadlines. A disconnected action region alone says little about the value. The following example addresses the value directly.
+
+Set $H=1$, $b=K=2$. Choose $n\ge3$ points $x_i$ in $I=(.35,.35+1/(20n))$. Each original equals 1 with probability $1/2$ and otherwise is uniform on the $n$ points. Let $U$ equal $.50$ with probability $1/2$ and otherwise be uniform on $[.29,.41]$. Take $\Delta=.50-d$ with $0<d<.01$ small enough that the intervals $(x_i-d,x_i)$ are disjoint with positive gaps inside $I$.
+
+At first duration $t\in I$, the first launch has no violation. For a second launch write $G(t)=\E\min(t+U,A)$. Only two late originals give dependence on $t$, so $G(t)=C+(t+\E U)/4$ for a constant $C$. A violation requires precisely one early original and $U=.50$. At price one,
+\[
+ V_1^1(t)=G(t)-\frac{1}{4n}\Ind_{\{t\in\bigcup_i(x_i-d,x_i)\}} .
+\]
+Indeed $G(t)-g(t)\ge\E U/4>.10>1/(4n)$, so continuation always wins. Since $G$ varies by at most $1/(80n)$ here, one superlevel set has at least $n$ components. This occurs even for singleton sets of candidate laws.
+
+Consider also the decomposition in \cite[Theorem~3.7]{b8} for the natural tree revealing extras first and the originals at termination. Normalize the leaf payoff to $(W+1-\Ind_{\rm harm})/2$, where harm means a violation. On the two-launch leaf with second duration $.30$ and originals $(x_i,1)$ the payoff is constant in $t\in I$. A nonincreasing residual forces the common immediate term for the first duration to be nondecreasing there. With second duration $.50$ and the same originals the payoff jumps up by $1/2$ at $x_i$, so that term must rise by at least $1/2$ across each of $n$ disjoint intervals. This contradicts its range $[0,1]$. The obstruction concerns this encoding. It leaves open other reductions. Harada et al.~\cite[p.~34]{b8} also discuss an earlier variation argument. Lemma~1 uses variation to cover shifts of the true values, then controls their empirical variances.
+
+\section{Learning from paired releases and extras}\label{sec:base}
+First allow any law $Q$ of the ordered releases $a\le A\le B\le H$, independent of the extra law $P$. A paired observation costs $b$ original durations in the fresh-job model. All historical observations are complete, independent across draws, and independent of deployment.
+
+\claim{Theorem 2. Learning at a fixed risk budget.}{Let $0<\epsilon,\eta,\delta<1$. For any $Q,P$ as above, including atoms, the algorithm below returns a randomized policy $\widehat\pi$ satisfying
+\begin{equation}
+ \Prb_{\rm data}\!\left\{ R(\widehat\pi)\le\epsilon,\quad
+ v(\widehat\pi)\ge\op(\epsilon)-\eta\right\}\ge1-\delta.
+ \label{eq:pac}
+\end{equation}
+It uses $m+\ell$ release pairs and $m+K\ell$ extra observations, where sufficient choices satisfy
+$m=\widetilde O(K/(\epsilon\eta^2))$ and $\ell=\widetilde O(1/(\epsilon\eta^2))$. Logarithms in $K,1/\epsilon,1/\eta,1/\delta$ are suppressed. The computation uses polynomially many real operations (including logs) and comparisons in the sample sizes, $K$ and the inverse tolerances.}
+
+The probability in~\eqref{eq:pac} is over fitting and validation data and any independent learner randomness. Inside the braces, risk and reward are population quantities for an independent episode, averaged over the policy's randomization. The comparator has the same budget. Section~\ref{sec:pairs} reduces the number of original samples by generating pairs from an estimated joint law.
+
+\subsection{Algorithm 1. Estimate values, then certify a mixture}
+Set $\beta=\eta/16$, $L=4/\epsilon$ and take $M=1+\lceil8L/\eta\rceil$ equally spaced prices in $[0,L]$, including both endpoints. Use $m$ independent tuples $(A,B,U)$, each formed from one ordered pair and one extra. Write $\widehat g,\widehat p,\hatP$ for the corresponding empirical functions and extra law. Use the same tuples at every stage and price.
+\begin{enumerate}
+\item \textbf{Fit.} For each price, run~\eqref{eq:dp} with empirical inputs. Store compressed step tables $W_k$ for the values and $g_h$ for the stopping reward as specified in Section~\ref{sec:validation}.
+\item \textbf{Decide.} The candidate for a price continues exactly when $k>0$, $t<H$ and $W_k(t)-g_h(t)>2\beta$. Otherwise it stops. Include the never-launch policy.
+\item \textbf{Validate.} Use a separate set of $\ell$ independent complete episodes. Evaluate each candidate on the same episodes via~\eqref{eq:path}. Maximize empirical work over mixtures with empirical risk at most $(1-\eta/8)\epsilon$. Draw the selected component once per deployment episode.
+\end{enumerate}
+\microhead{Sufficient sizes.}
+Use natural logarithms and define
+\[
+ D=3+K(1+2L),\quad z=\log\!\frac{100M(K+1)(3+2mD)}{\delta},\quad d=z/m .
+\]
+Choose the first power of two $m$ satisfying the first inequality below, and round $\ell$ up.
+\begin{equation}
+ KLd\le\beta^2/16384,\qquad
+ \ell\ge \frac{4096}{\epsilon\eta^2}\log\!\frac{8(M+1)}{\delta}.
+ \label{eq:sizes}
+\end{equation}
+These conservative constants make the proof explicit. They are too large to serve as deployment recommendations. The logarithmic dependence on $m$ inside $z$ gives the rates above by doubling.
+
+
+
+\section{Uniform accuracy over elapsed time}
+A naive argument might estimate every policy or spend fresh samples at each launch. Instead, we control one-step averages of the \emph{true} optimal values in~\eqref{eq:dp} for all elapsed times. These functions are deterministic under the population laws. They can oscillate, but their total variation is bounded.
+
+\microhead{Lemma 1.}
+With probability at least $1-\delta/2$ the following inequalities hold simultaneously for every $t\ge0$, grid price and $0\le k\le K$. The empirical variance uses divisor $m$.
+\begin{equation}
+\begin{aligned}
+ |\widehat g(t)-g(t)| &\le 3\sqrt d,\\
+ |\widehat p(t)-p(t)| &\le 5\sqrt{d\widehat p(t)}+20d,\\
+ |(\hatP-P)V_k^\lambda(t+\cdot)| &\le 5\sqrt{d\,\var_{\hatP}(V_k^\lambda(t+U))}+20d .
+\end{aligned}
+\label{eq:concentration}
+\end{equation}
+
+\microhead{Proof.}
+For a fixed tuple function $f\in[0,1]$ let $\sigma^2,\widehat\sigma^2$ be its population and empirical variances and $e_f$ its absolute sample mean error. Bernstein's inequality applied to $f$ and to $(f-\E f)^2$ gives, except on an event of probability $3e^{-z}$,
+\[
+ e_f\le\sqrt{2d\sigma^2}+d,\qquad
+ \widehat\sigma^2+e_f^2\ge \sigma^2-\sqrt{2d\sigma^2}-d\ge\sigma^2/2-2d.
+\]
+The squared variable has variance at most $\sigma^2$. Since $d\le1/16$ and $e_f^2\le4d\sigma^2+2d^2$, we get $\sigma^2\le4\widehat\sigma^2+9d$ and $e_f\le3\sqrt{d\widehat\sigma^2}+6d$.
+
+\subsection{Controlling every shift, including a tie}
+The sample indicator defining $p(t)$ is membership of $t$ in $(A+\Delta-U,A)$ when $B>A+\Delta$, with reversed intervals empty. Test zero directly when the left endpoint is negative. Let $\mu_p$ count its endpoints in expectation on the nonnegative axis. Its mass is at most two. Let $\mu_g$ be Lebesgue measure on $[0,H]$ divided by $H$. For fixed price define measures on the nonnegative axis by
+\[
+ \mu_0=\mu_g,\qquad
+ \mu_k(E)=\mu_g(E)+\lambda\mu_p(E)+\E_U\mu_{k-1}(E+U).
+\]
+Their mass is at most $1+k(1+2\lambda)\le D$. By induction in~\eqref{eq:dp},
+$|V_k^\lambda(x)-V_k^\lambda(y)|\le\mu_k([x,y])$ for $x\le y$. This follows by bounding changes in each branch of the maximum. All values lie in $[0,1]$.
+
+Partition $[0,H]$ by isolating as singleton cells the endpoints and every distinct lower quantile at positive multiples of $1/m$ up to the mass of $\nu(E)=\E_U\mu_k(E+U)$ on this interval. Each remaining open cell $I$ has mass at most $1/m$. There are at most $3+2mD$ cells. The oscillation of $V_k^\lambda(t+U)$ on $I$ is bounded by $C=\min(1,\mu_k(I+U))$. For the risk indicator do the same with $\mu_p$, taking $C$ to indicate an endpoint in $I$. On singletons take $C=0$.
+
+In each case $\E C\le1/m$. Bernstein gives $\widehat{\E}C\le4d$ except with probability $e^{-z}$. Relative to a fixed representative in the cell, the mean error changes by at most $5d$ and the empirical standard deviation by at most $2\sqrt d$ by the centered norm inequality. The fixed-function bound gives~\eqref{eq:concentration}, using $\widehat\sigma^2\le\widehat p$ for indicators. For $g$ use Hoeffding on $m$ equal subdivisions with oscillation at most $1/m$. Beyond $H$ the functions are constant. Union bounding the cells, stages and prices with the stated $z$ proves the lemma. \hfill$\square$
+
+
+
+\section{Reusing the same observations at every stage}
+\microhead{Lemma 2.}
+On the event of Lemma~1, let $\widehat V_k$ solve the exact empirical recursion. Then $|\widehat V_k(t)-V_k^\lambda(t)|\le\beta$ for all grid prices, times and stages.
+
+\microhead{Proof.}
+Fix a price and a starting pair $(t,k)$. Suppress the price superscript. Analyze two controllers under the \emph{empirical} transition law. One maximizes the empirical recursion, the other the true recursion. Both maximize pointwise even at unreachable states. At each virtual transition draw independently with replacement from $\hatP$. Write $s_j=t+S_j$ and $Z_j=V_{k-j}(s_j)$ until stopping at $N$, then freeze $Z$. Conditional expectation $\E_j$ and variance $\var_j$ use the empirical chain after deciding to continue. For $j<N$ set
+\[
+ e_j=5\sqrt{d\,\var_j Z_{j+1}}+20d+
+ \lambda(5\sqrt{d\widehat p(s_j)}+20d).
+\]
+Use zero increments after stopping. Denote expectation under this chain by $\EE$ and set
+\[
+ e=3\sqrt d+\EE\sum_{j<N}e_j,\qquad
+ q=\lambda\EE\sum_{j<N}\widehat p(s_j),\qquad
+ F=\EE\widehat g(s_N)-q.
+\]
+The true Bellman inequality at each continuation and Lemma~1 give
+$\E_j Z_{j+1}-Z_j\le\lambda\widehat p(s_j)+e_j$.
+Summing, using $V_{k-N}(s_N)\ge g(s_N)$, gives $F\le V_k(t)+e$. For the true maximizer, equality in the true Bellman recursion at every chosen action, including stop, gives the reverse inequality with the same error. Consequently
+\begin{itemize}
+\item the empirical maximizer has $F=\widehat V_k(t)\ge0$ and $q\le1$,
+\item the true maximizer has $F\ge V_k(t)-e\ge-e$ and $q\le1+e$.
+\end{itemize}
+The quantities $q,e$ may differ between the two controllers. The paired estimate $\widehat p$ need not equal the charge under independent draws from the empirical pair and extra marginals. We bound $q$ by the return comparison above. Pathwise disjointness for those marginals would not justify the bound.
+
+\subsection{The total variance along a stopped path}
+The conditional upward drifts have expected positive sum at most $q+e$. Since $Z$ stays in $[0,1]$, telescoping the signed drifts bounds the expected sum of positive downward drifts by $1+q+e$. Using $x^2-y^2\le2(x-y)_+$ on this range gives
+\[
+ \begin{aligned}
+ \var_j Z_{j+1}&\le \E_j Z_{j+1}^2-Z_j^2+2(Z_j-\E_j Z_{j+1})_+,\\
+ \EE\sum_{j<N}\var_j Z_{j+1}&\le3+2q+2e\le5+4e.
+ \end{aligned}
+\]
+Cauchy--Schwarz across the $K$ possible steps and their randomness, with $u=KLd$, now yields
+\begin{align*}
+ e &\le 3\sqrt d+5\sqrt{Kd(5+4e)}+5\sqrt{u(1+e)}+40u\\
+   &\le22\sqrt{u(1+e)}+40u .
+\end{align*}
+Condition~\eqref{eq:sizes} forces $e<\beta$. Otherwise division by $\sqrt{1+e}$ gives at least $\beta/\sqrt{1+\beta}$ on the left and at most $22\beta/128+40\beta^2/16384$ on the right.
+
+Finally the empirical maximizer yields $\widehat V_k(t)\le V_k(t)+\beta$. The empirical optimum dominates the empirical return of the true maximizer, giving $\widehat V_k(t)\ge V_k(t)-\beta$. All starting states use the same event. This avoids any assumption of independence between the fitted tables and the data used to compute their transitions. \hfill$\square$
+
+
+
+\section{From a value estimate to a safe policy}\label{sec:validation}
+\subsection{Finite tables with exact risk endpoints}
+Set $h=\beta/[2(K+1)]$. Approximate $\widehat g$ on $[0,H)$ by its left endpoint values on intervals of length at most $hH$, using the coarsest equal partition that meets this condition. Write $g_h$ for this table, equal to $\widehat g(H)$ beyond the final interval. Its error is at most $h$ by Lipschitz continuity. Store $\widehat p$ exactly as the average of the open-interval indicators in Lemma~1. Keep singleton breakpoints to handle ties.
+
+Start with $W_0=g_h$. Given the previous table, form
+\[
+ F_k(t)=\max\{g_h(t),\ \hatP W_{k-1}(t+\cdot)-\lambda\widehat p(t)\}.
+\]
+Traverse its pieces on $[0,H)$, including singletons. Keep the first value and keep another only when it differs from the last retained value by more than $h$. Fill skipped pieces with the last retained value. Set $W_k=\widehat g(H)$ on $[H,\infty)$. This costs at most $h$ in uniform error and cannot increase total variation because the retained sequence is a subsequence, including the terminal value.
+
+The empirical risk function has variation at most two. Translation, averaging and the maximum bound give $\tv(W_k)\le1+k(1+2L)\le D$. Hence there are at most $3+D/h$ retained runs. A raw update merges $m$ translations of the previous table and the two input tables, a polynomial number of pieces. Nonexpansivity of expectation and maximum yields
+$\|W_k-\widehat V_k\|_\infty\le(k+1)h\le\beta/2$ by induction. This counts real operations. It makes no claim about numerical conditioning at nearly coincident times.
+
+\subsection{Why an error is paid only once}
+The estimated advantage $W_k-g_h$ differs from $V_k^\lambda-g$ by at most $\beta+\beta/2+h+3\sqrt d\le2\beta$. Every launch taken by Algorithm~1 is therefore a true maximizing action. If the policy stops, the scalar value forfeited is at most $4\beta$. There is only one stop. Backward induction gives a loss at most $4\beta$ for the whole path. With several continuation actions an erroneous choice could recur.
+
+\subsection{Validation against the same budget}
+Set $c=(1-\eta/4)\epsilon$. Mixing an optimizer at budget $\epsilon$ with never launching, with stop weight $\eta/4$, gives $\op(c)\ge\op(\epsilon)-\eta/4$. At price $L$ comparison to stopping gives $R\le(1+4\beta)/L<\epsilon/2$. If the zero-price candidate is feasible at $c$, use it as a witness. Otherwise two adjacent candidates straddle $c$. Mix them to risk $c$. At the lower price each loses at most $4\beta+\eta/8$ since risks differ by at most one. Comparing there to the $c$-optimal policy gives witness reward at least $\op(c)-3\eta/8$.
+
+Conditionally on fitting, Hoeffding and Bernstein with~\eqref{eq:sizes} bound the reward error by $\eta/32$ and the risk error by $(\eta/32)(\epsilon+R)$ for every candidate with probability $1-\delta/2$. Indeed the latter error is at most $\sqrt{2Rx}+x$ for $x=\log(8(M+1)/\delta)/\ell$. Both bounds extend linearly to mixtures. The witness scores at most $(1-3\eta/16)\epsilon$. For $R>\epsilon$ the estimate exceeds $(1-\eta/16)\epsilon$. Thus the witness passes and unsafe mixtures fail. Enumerate vertices, each supported on at most two policies. Its additional reward loss is at most $\eta/16$. The total loss is at most $11\eta/16$. A union bound proves Theorem~2. \hfill$\square$
+
+
+
+\subsection{An alternative that calibrates one ordered family}\label{sec:order}
+We can remove the price count $M$ from the validation bound by testing one ordered family. The mechanism is a classical order-statistic test \cite[Proposition~1]{b18} related to nested risk control \cite{b12,b19}. Its use here relies on monotonicity of both risk and work along an interpolated family.
+
+\microhead{Proposition 3.}
+In Theorem~2 leave the fitting size unchanged. With the following modification it suffices to take
+\[
+ \ell\ge\frac{128\log(4/\delta)}{\epsilon\eta^2}.
+\]
+At each state replace $W_k^\lambda-g_h$ by the minimum of these estimates over grid prices $\mu\le\lambda$ before applying the $2\beta$ threshold. Use the rank test below with $\alpha=\delta/4$ in place of the validation linear program. Order the resulting policies by \emph{decreasing} price after index zero, which always stops.
+
+\microhead{Proof.}
+The exact advantage is nonincreasing in price. The running minimum therefore preserves the $2\beta$ error bound, and forming it over a finite grid of step tables costs polynomially many comparisons. On every common path, a higher policy index can only extend the selected prefix. By~\eqref{eq:path} both work and harm are nondecreasing. For $x\in[j-1,j]$, choose policy $j$ with probability $x-j+1$ and $j-1$ otherwise. Its risk $F(x)$ is continuous and nondecreasing. The witness above uses adjacent policies or a single policy and therefore lies on this curve, with risk at most $c$.
+
+For each fresh validation path let $J$ be the first violating index. Give it score $S=J-1+Z$ with $Z$ an independent uniform on $[0,1]$, or $S=\infty$ if none violates. Then $\Prb(S\le x)=F(x)$ on $[0,M]$. For desired error probability $\alpha$, take the largest $r\in\{0,\ldots,\ell\}$ satisfying
+\[
+ \Prb\{\mathrm{Bin}(\ell,\epsilon)<r\}\le\alpha.
+\]
+Return $x=\min(M,S_{(r)})$ for increasing order statistics, or $x=0$ if $r=0$. Whenever $F(M)>\epsilon$, the rightmost point with $F(x)\le\epsilon$ has risk exactly $\epsilon$. Passing it requires fewer than $r$ scores at or below it, which proves safety except with probability $\alpha$. Otherwise every point is safe. This certificate concerns the selected mixture.
+
+Set $\alpha=\delta/4$ and $u=(1-\eta/8)\epsilon$. A binomial lower-tail bound gives $\Prb\{\mathrm{Bin}(\ell,\epsilon)\le\ell u\}\le e^{-\ell\epsilon\eta^2/128}\le\alpha$, so $r>\ell u$. Conditionally on fitting, the witness is fixed and its count has mean at most $\ell c$. Bernstein bounds its probability of reaching $r$ by the same exponential since $u-c=\epsilon\eta/8$ and $c+(u-c)/3\le\epsilon$. Otherwise the selected index is at least the witness index and earns at least its work. Including fitting failure gives total failure at most $\delta$. \hfill$\square$
+
+Exact uncompressed tables already give nested policies. Independently compressed tables need the minimum operation or an explicit nesting check. At $\epsilon=.01,\eta=.10,\delta=.05$ the sufficient validation count here is $5{,}608{,}995$ after rounding up. The large fitting guarantee is unchanged.
+
+\section{Separating the two history costs}\label{sec:pairs}
+Drawing $b$ original runtimes for every tuple in Theorem~2 multiplies $b$ by $K$. To avoid this product, learn the joint release law once. The key is that conditioned on all potential extra durations, even a data-dependent controller selects just one prefix.
+
+\claim{Theorem 3. Separate histories.}{There is a polynomial algorithm satisfying~\eqref{eq:pac} with simultaneous individual sample bounds
+\[
+ m_X=\widetilde O\!\left(\frac{b}{\epsilon\eta^2}\right),\qquad
+ m_U=\widetilde O\!\left(\frac{K}{\epsilon\eta^2}\right).
+\]
+The original count has no dependence on $K$, even inside the logarithms. For an arbitrary ordered release law replace $m_X$ by $m_X/b$ independent release pairs.}
+
+\microhead{Proof.}
+Let $\tau=\epsilon\eta/64$, $J=1+\lfloor1/\tau\rfloor$ and $z=\log(16J/(\delta\tau))$. Draw $n_Q$ independent release pairs, rounding $2048z/(\epsilon\eta^2)$ up to the next power of two. Denote their empirical joint law by $Q_{n_Q}$. Primes replace $Q$ by $Q_{n_Q}$ while keeping the true extra law. Set $x=z/n_Q$.
+
+\subsection{A uniform comparison over all policies}
+Fix a full vector of potential extra durations and its partial sums $s_j$. For each $0\le j\le K$ define functions of the release pair by
+\[
+ w_j=\min(s_j,A)/H,\qquad
+ d_j=\sum_{i<j}\Ind_{\{s_i<A,\ s_{i+1}>A+\Delta,\ B>A+\Delta\}} .
+\]
+Both are pointwise nondecreasing in $j$ and lie in $[0,1]$ by disjointness. Separately for work and risk, bin their true means by $\lfloor\text{mean}/\tau\rfloor$. Retain the first and last indices of each occupied bin, at most $2J$ per sequence. These population bins are used only for the proof.
+
+At the retained indices Hoeffding bounds work errors by $\sqrt{x/2}$ and Bernstein bounds risk errors by $\sqrt{2(Qd_j)x}+x$. Failure probability over pairs is at most $8Je^{-z}=\delta\tau/2$ for this fixed path. For any omitted prefix, empirical monotonicity brackets it by the retained endpoints. Add $\tau$ to both bounds and replace $Qd_j$ inside the root by $Qd_j+\tau$.
+
+By Fubini and Markov, except with probability $\delta/2$ over the pairs, the bad paths have $P^K$ mass at most $\tau$. This measurable event involves no choice of policy. On every good path it covers whichever prefix the policy and its seed select. Use the same virtual rule on all histories in both models. Integrating over paths and seeds, charging one on bad paths and using Jensen, gives
+\[
+ \begin{aligned}
+ |v'-v|&\le\sqrt{x/2}+2\tau\le\eta/16,\\
+ |R'-R|&\le\sqrt{2(R+\tau)x}+x+2\tau\le\eta(\epsilon+R)/16.
+ \end{aligned}
+\]
+
+\microhead{Algorithm 2.}
+Conditional on the original pairs, run Algorithm~1 at $((1-\eta/4)\epsilon,\eta/4,\delta/2)$. Draw each fitting and validation pair independently with replacement from $Q_{n_Q}$. Use fresh extra observations. Resampling bits count as learner randomness. Mixing a true optimizer with stopping of weight $\eta/2$ gives proxy risk at most $(1-3\eta/8)\epsilon$. A truly unsafe rule has proxy risk above $(1-\eta/8)\epsilon$. Thus the result is safe and loses at most $\eta/2+\eta/4+2\eta/16$ work. Union bound the two failures. The cost is $bn_Q$ originals and the extra count of Theorem~2 at the adjusted tolerances. \hfill$\square$
+
+
+
+\section{Two ways a rare event forces more data}\label{sec:lower}
+Normalize $H=1$. Write $m_U$ and $m_X$ for individual extra and original observations. Binary relative entropy with natural logs is denoted by $\kl$. The learner can be randomized.
+
+\claim{Theorem 4. Necessity.}{Suppose $a\le .30/K$, $0\le\Delta\le .20$, $0<\epsilon\le .10$, $0<\eta\le .05$ and $0<\delta<1/2$. Even restricted to absolutely continuous laws, any learner satisfying~\eqref{eq:pac} for every pair requires
+\[
+ m_U\ \ge\ \frac{K}{252}\frac{\kl(1-\delta\,\|\,\delta)}{\epsilon\eta^2},
+ \qquad
+ m_X\ \ge\ \frac{b}{108}\frac{\kl(1-\delta\,\|\,\delta)}{\epsilon\eta^2}.
+\]
+Each bound holds with the other law known. The two hard instances may differ. For $\delta\le1/4$, $\kl(1-\delta\|\delta)=(1-2\delta)\log((1-\delta)/\delta)$ is of order $\log(1/\delta)$.}
+
+\microhead{Proof.}
+First let $\Delta>0$. In each pair of worlds the fill-whenever-possible policy has risks $t_0=\epsilon$ and $t_1=\epsilon(1+6\eta)$, respectively. Put $s=t_1-t_0$. Full service maximizes work pathwise. We show that every policy within $\eta$ of this value in world zero violates safety in world one. Thus the event that the output meets the world-zero value target has probabilities at least $1-\delta$ and at most $\delta$. Applying the log-sum inequality to this event and its complement gives
+$m\,\kl(p_0\|p_1)\ge\kl(1-\delta\|\delta)$,
+where $p_i$ is the varying mixture weight and $m$ counts its class samples. Indeed the components are identical across worlds with disjoint supports. Independent learner randomness adds no divergence. We use $\kl(x\|y)\le(x-y)^2/[y(1-y)]$.
+
+Originals are uniform within early or late bands $[.50,.50+w]$ and $[.90,.90+w]$, with $w=\min(\Delta/2,.05)$. Only a unique early original permits a violation.
+
+\microhead{Rare long extras.}
+Let each original be early with probability $1/b$. Exactly one is early with probability $q=(1-1/b)^{b-1}\ge1/\mathrm e$. Extras are uniform on $[.30/K,.40/K]$ or, with probability $p_i=1-(1-t_i/q)^{1/K}$, on $[.80,.85]$. All shorts together finish by $.40$. A long extends beyond every early opening plus $\Delta$.
+
+Couple the policy to its count $N$ on an all-short path, independently of $K$ long-job marks. Up to the first long, both paths agree. A violation occurs exactly on a unique early original and a long among the first $N$ marks. Concavity therefore gives
+$R_i=q\E[1-(1-p_i)^N]\ge t_i\E N/K$.
+On the event all $K$ marks are short, the expected work lost is $.35(1-\E N/K)$ since each omitted draw is independent of its omission decision. Thus $\eta\ge(1-t_0/q)\,.35(1-\E N/K)\ge(1-\E N/K)/4$. It follows that $R_1\ge(1-4\eta)t_1>\epsilon$.
+
+Set $z_1=1-t_1/q\ge1-.13\mathrm e$. By differentiation, $p_1-p_0\le s z_1^{1/K-1}/(qK)$ and $p_1\ge\epsilon/(qK)$. Hence
+\[
+ \kl(p_0\|p_1)\le \frac{s^2 z_1^{1/K-2}}{K\epsilon q}<\frac{7s^2}{K\epsilon}.
+\]
+
+\microhead{Rare early originals.}
+Extras are uniform on $[.96,1]$. Only one can launch. Choose early probabilities $\theta_i\in[0,.20/b]$ with $f(\theta_i)=b\theta_i(1-\theta_i)^{b-1}=t_i$. On this interval $f'\ge.64b$ and $f(.20/b)\ge.16$ by Bernoulli's inequality. Full work is at least $.50$, so the launch probability must exceed or equal $1-2\eta$, forcing $R_1>\epsilon$. Now $\theta_1\ge\epsilon/b$, $1-\theta_1\ge.9$ and $\theta_1-\theta_0\le s/(.64b)$. Thus $\kl(\theta_0\|\theta_1)<3s^2/(b\epsilon)$. Substituting $s=6\epsilon\eta$ proves both bounds.
+
+\microhead{Zero allowance.}
+For the extra test take all originals uniform on $[.50,.55]$. The first release is unique almost surely. The same argument holds with $q=1$. For the original test set $w=\eta/4$. Use early and late bands $[.50,.51]$ and $[.90,.90+w]$, early probabilities $\theta_i=1-(1-t_i)^{1/b}$, and extras uniform on $[.90-w,.90]$. A single launch violates exactly when some original is early, up to null events. Its world-zero value $v_*$ is at least $.50$ and it is feasible. A policy launching with probability $u$ earns at most $uv_*+2w$ there, since later service adds at most $2w$. Thus $u\ge1-3\eta$ for a successful output, forcing world-one risk at least $ut_1>\epsilon$. Use the event of attaining $v_*-\eta$ in the testing argument. Since $\theta_1\ge\epsilon/b$, $1-\theta_1\ge.87$ and $\theta_1-\theta_0\le s/(.87b)$, the same KL bound holds. \hfill$\square$
+
+
+
+\section{Overlapping runtime distributions}\label{sec:known}
+A precommitted count ignores everything the controller sees. To measure the value of looking ahead, we also compare to an adaptive rule that considers only the next launch. We use integer seconds so the known-law calculation is a finite dynamic program. This experiment tests the oracle and the baselines. It does not measure how fast the statistical bound is approached.
+
+\subsection{Protocol}
+Use $b=4$, $H=240$ and $\Delta=30$. For $j=1,\ldots,240$, let $D(\mu,\sigma)$ put mass proportional to $\exp(-(j-\mu)^2/(2\sigma^2))$ at $j$. Normalize each component before mixing. The original and extra laws are
+\[
+ \begin{aligned}
+ X&\sim .12D(60,16)+.88D(195,23),\\
+ U&\sim .75D(9,5)+.23D(38,14)+.02D(120,35).
+ \end{aligned}
+\]
+For survival functions $\bar F(t)=\Prb(X>t)$ and $\bar G(t)=\Prb(U>t)$, the expected additional work in seconds and violation probability for a launch at virtual time $t$ are
+\begin{align*}
+ r(t)&=\sum_{i=0}^{H-t-1}\bar F(t+i)^b\bar G(i),\\
+ p(t)&=b\sum_{x=t+1}^{H-\Delta}\Prb(X=x)\bar F(x+\Delta)^{b-1}\bar G(x+\Delta-t).
+\end{align*}
+The first expression sums expected occupied seconds. The second singles out the unique earliest original and requires every other original to survive the allowance. It respects simultaneous releases. Setting $\Delta=0$ evaluates any added delay.
+
+\microhead{Count.} Mix counts $0,\ldots,K$ chosen before seeing completions.
+\microhead{Local.} Launch while $r(t)>\lambda p(t)$ and the cap permits. Mix jointly over all price cutoffs and all caps up to $K$, including stopping.
+\microhead{Optimal.} Apply Theorem~1, pricing work in seconds. Bisect the price and mix the two bracketing policies. All three methods know both laws and receive the same risk budget.
+
+\begin{table}[tbp]
+\setlength{\tabcolsep}{2.3pt}
+\caption{A 1\% cap on the probability of more than 30 seconds of added delay. With one launch the risk is 0.603\%. At the other caps all three policies use the full budget. Results are expectations from probability flow, with no Monte Carlo noise.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{\thd{Expected GPU-seconds}} &\multicolumn{2}{c}{\thd{Chance of any delay}}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}
+\thd{Cap} &\thd{Count}&\thd{Local}&\thd{Optimal}&\thd{Local}&\thd{Optimal}\\
+\midrule
+1 &17.596&17.596&17.596&2.404\%&2.404\%\\
+2 &24.088&27.041&27.041&4.327\%&4.327\%\\
+4 &24.088&27.203&27.209&4.364\%&4.374\%\\
+8 &24.088&27.220&27.245&4.385\%&4.422\%\\
+16&24.088&27.220&27.246&4.386\%&4.426\%\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Where planning matters}
+At $K=16$ and 1\% risk, the optimum beats the local rule by only 0.026 seconds, about 0.096\%. At 4\% risk the gap grows to 1.711 seconds, about 2.51\%. A simple adaptive comparison changes the practical conclusion. Across all five caps at 1\%, independent flow linear programs agree with the optimal work values to within $10^{-8}$ seconds. For six budgets the full-cap local rule and its capped extension have the same frontier values to the precision reported here.
+
+
+
+\section{What a safety certificate costs in data}\label{sec:cal}
+We repeat Section~\ref{sec:known} at $K=8$ and $\epsilon=.01$ with unknown laws. This practical variant tests a finite menu and certifies risk only. Theorem~2 concerns the separate algorithm in Section~\ref{sec:base}.
+
+\subsection{Protocol and certificate}
+For each of 100 independent fits, estimate the two duration histograms from 4,000 draws per class. Use their product model to solve the scalar recursion, stopping at ties, at 30 prices in seconds per unit risk. Take zero and the 29 values from 800 to 3,600 in steps of 100. Replay all 30 rules on the same independent validation episodes. Use nested prefixes of the validation set for the four sample sizes. Always offer the known zero-risk stop policy.
+
+Both selectors maximize validation work over mixtures. The \emph{raw} selector constrains the observed risk. The \emph{certified} selector replaces each observed rate $x/N$ with a one-sided Clopper--Pearson upper bound~\cite{b10}. For $x<N$ this is the $1-.05/30$ quantile of $\mathrm{Beta}(x+1,N-x)$, and for $x=N$ it is one. Conditional on fitting, a union bound gives at least 95\% simultaneous coverage over candidates for a prespecified $N$. Therefore every mixture passing this test meets the budget on that event. This confidence does not apply jointly across all sizes and repetitions.
+\begin{figure}[tbp]
+\includegraphics[width=\linewidth]{figures-twocolumn/validation.pdf}
+\caption{Mean population outcomes of the selected policies across 100 fits. We evaluate each mixture by exact probability flow under the generating laws. The dashed lines mark the feasible oracle's work and the risk limit.}
+\Description{At larger validation sizes, certified work approaches the optimum from below, while the uncorrected policy often exceeds the risk limit.}
+\end{figure}
+
+\begin{table}[tbp]
+\setlength{\tabcolsep}{2.3pt}
+\caption{Mean work in seconds across the same 100 fits. DP and local use separate 95\% certificates. The gap is DP minus local, with paired standard errors. The last column counts unsafe fits, in raw / DP / local order.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+\thd{Episodes} & \thd{Raw DP (SE)} & \thd{DP} & \thd{Local} & \thd{Gap (SE)} & \thd{Unsafe}\\
+\midrule
+250 &34.73 (1.11)&9.221&8.986&$+.235\ (.075)$&79 / 0 / 1\\
+1,000 &29.39 (.52)&13.773&13.681&$+.092\ (.050)$&70 / 0 / 0\\
+4,000 &27.89 (.28)&18.561&18.578&$-.017\ (.027)$&62 / 0 / 0\\
+16,000 &27.41 (.16)&22.395&22.396&$-.001\ (.014)$&56 / 0 / 0\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+At 250 validation episodes even zero failures yield a 2.53\% upper bound. Positive work requires mixing with stopping. At 16,000 episodes mean certified risk is 0.805\% versus 1.017\% for raw selection. Each fit then costs 68,000 original and 132,000 extra observations in total. Raw work can exceed the feasible optimum by breaking the budget.
+
+\section{Planning and calibration on the same data}
+Table~2 compares the dynamic program (DP) to a fitted local rule with the full cap $K=8$. Both use the same histories, validation paths and 30 prices, with separate certificates. At 16,000 episodes both fall about 4.85 seconds short of the oracle and their difference is smaller than its standard error. Selection, menu restriction and fitting all contribute to this gap. Picking the better family after validation would require additional correction.
+
+\subsection{A small-sample stress test of Algorithm 1}
+The preceding histograms use all products of the two marginals. Algorithm~1 uses empirical paired charges instead. To test its decision rule, use 1,000 independent tuples per fit, each containing four originals and one extra. We retain the first 1,000 of the 4,000 training extras to keep validation paths aligned. Fix $\epsilon=.01,\eta=.10,\delta=.05$ and 16,000 validation episodes. On the integer lattice we compute the empirical recursion exactly, avoiding table compression. We use all 32,001 prices prescribed by Algorithm~1 and launch only if the estimated advantage exceeds $H\eta/8=3$ seconds.
+
+\begin{table}[tbp]
+\setlength{\tabcolsep}{2.3pt}
+\caption{Both rows use the same fitted rules. Row one uses the validation cap $(1-\eta/8)\epsilon$. Row two uses budget $\epsilon$ and a separate 95\% certificate over the distinct active maps after fitting, averaging 473.6 maps per fit.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\thd{Rule}&\thd{Work (SE)}&\thd{Risk}&\thd{Initial stop}&\thd{Unsafe}\\
+\midrule
+Tightened cap &27.040 (.156)&1.010\%&0.0\%&52/100\\
+Binomial bound &21.118 (.136)&0.762\%&10.2\%&0/100\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+At these tolerances~\eqref{eq:sizes} gives a sufficient $m=2^{47}$ tuples and $\ell=632{,}779{,}879$ validation episodes. With the adjusted tolerances in Algorithm~2 the original formula requires $2^{30}$ release pairs and $2^{51}$ fitting extras. These are sufficient counts. The first row has no guarantee at this sample size. The second has a separate risk certificate but no guarantee on lost work.
+
+
+
+\subsection{Fresh comparisons at matched confidence}
+Exploratory checks on the initial seeds motivated a second experiment. We fixed the methods before generating 100 new fits (seed 20261227). We used the histogram protocol in Section~\ref{sec:cal}, with $K=8$. All comparisons within a fit use identical validation episodes. Each guarantee concerns one prespecified method, size and budget. Selecting among the rows after validation would require a new guarantee.
+
+\begin{table}[tbp]
+\setlength{\tabcolsep}{2.3pt}
+\caption{Mean work in GPU-seconds on fresh fits at 1\%. The final columns give the percentage of episodes with any delay and the number of unsafe fits at 16,000 episodes.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+\thd{Rule} & \thd{250} & \thd{1,000} & \thd{4,000} & \thd{16,000} & \thd{Any delay} & \thd{Unsafe}\\
+\midrule
+Counts 1 and 2 &9.60&15.05&19.00&21.52&3.70\%&1\\
+Two DP policies &9.98&15.94&20.10&23.21&3.77\%&1\\
+30 DP prices &8.97&13.93&18.58&22.32&3.46\%&0\\
+30 local prices &8.82&13.82&18.57&22.32&3.45\%&0\\
+Ordered DP &0&14.13&20.83&24.15&3.71\%&3\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The two-policy DP menu takes the nonzero endpoints of an optimal mixture in the fitted model, before validation. Both small menus divide $.05$ by two and include free stopping. The count menu beats the full DP menu at each of the three smallest sizes. The fitted pair reverses that ordering. At 1,000 episodes the fitted pair beats counts by $.884$ seconds (paired SE $.223$).
+
+The ordered row applies the rank test in Section~\ref{sec:order} with $\alpha=.05$ to the same 30 exact fitted DP policies. The ranks are 0, 5, 30 and 140. At 250 episodes $(1-.01)^{250}>.05$, so this test stops. At 16,000 episodes the test adds 1.834 seconds over the simultaneous certificate (paired SE $.048$), with mean risk $.863\%$. Using true probabilities and rewards to select the best mixture of the fitted menu would yield 27.233 seconds on average, within .013 seconds of the unrestricted optimum. This last diagnostic uses unavailable information. Most lost service here is attributable to selection and calibration.
+
+\begin{table}[tbp]
+\setlength{\tabcolsep}{2.3pt}
+\caption{Budget sensitivity with 16,000 validation paths and 30 prices per method. The gap is DP minus local on paired fits. Risk and any delay are percentages in DP / local order.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+\thd{Budget} & \thd{DP} & \thd{Local} & \thd{Gap (SE)} & \thd{Mean risk} & \thd{Any delay} \\
+\midrule
+1\% &22.320&22.324&$-.004\ (.019)$&.801 / .803&3.46 / 3.45\\
+2\% &39.561&39.377&$+.184\ (.037)$&1.689 / 1.690&8.79 / 8.60\\
+4\% &63.104&61.473&$+1.631\ (.077)$&3.562 / 3.555&23.97 / 22.90\\
+\bottomrule
+\end{tabular*}
+\end{table}
+The planning gain is small at 1\% and measurable at 4\%. At 4\% the larger gain accompanies roughly one additional episode with some delay per hundred. Across the three budgets in increasing order, the numbers of unsafe fits were 0, 1, 0 for DP, 0, 1, 1 for local and 3, 8, 4 for ordered DP. The 95\% guarantee holds separately per fit. It does not impose a deterministic limit on these counts.
+
+\subsection{Separate histories below the sufficient sizes}
+We vary independent release pairs $n_Q$ and fitting extras $m$ separately. Each of 100 fresh repetitions (seed 20261228) uses nested training samples, common resampling uniforms and 16,000 validation paths of eight fresh extras each (128,000 additional durations). Both methods resample validation pairs from the same $n_Q$ pairs. The resampled fit draws a pair with replacement for each fitting extra. The product fit instead estimates the marginal histograms from $4n_Q$ originals and $m$ extras. Both use the adjusted parameters of Algorithm~2 with $\eta=.10$ and $\epsilon=.01$, including compression on integer times, exact lattice stopping rewards, a $.75$-second launch threshold and empirical risk cap $.975(1-.025/8)\%$. We restrict both fits to the same 30 prices. This diagnostic changes the price grid and operates below the theorem's sample sizes.
+
+\begin{table}[tbp]
+\setlength{\tabcolsep}{2.3pt}
+\caption{Mean service in seconds (SE), mean long-delay risk in percent and fits over the limit out of 100. Validation uses a resampled proxy for the release law.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrrr@{}}
+\toprule
+& & \multicolumn{3}{c}{\thd{Resampled fit}} &\multicolumn{3}{c}{\thd{Product fit}}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+\thd{Pairs} & \thd{Extras} & \thd{Work} & \thd{Risk} & \thd{Over} & \thd{Work} & \thd{Risk} & \thd{Over}\\
+\midrule
+250&500&25.46 (.35)&1.007&48&27.20 (.30)&1.014&49\\
+250&8,000&27.23 (.30)&1.018&51&27.27 (.30)&1.014&51\\
+4,000&500&25.22 (.31)&.995&41&27.10 (.18)&1.005&49\\
+4,000&8,000&27.14 (.18)&1.005&54&27.17 (.18)&1.006&51\\
+\bottomrule
+\end{tabular*}
+\end{table}
+More fitting extras reduce the work gap between these estimators. Neither controls the fraction of unsafe fits at these sizes. The average risk can look close to the target while many fitted policies exceed it. A binomial test on proxy paths alone would certify only proxy risk. Here $\eta=.10$ permits a 24-second loss against 27.245 seconds of oracle work. Even meeting that tolerance could have little operational value. Across 800 fits the largest lattice table had 205 retained runs and the median fit plus replay took about .061 seconds on the test machine.
+
+\microhead{Full price grid and independent validation.}
+In an exploratory check (seed 20261229), use Algorithm~2 with Proposition~3 at $\delta=.05$ on the exact integer lattice. Take 8,000 fitting extras, the same validation path count and two release sample sizes. With no compression the rules are nested. Bisection over all 131,284 prices finds the first index with at least 126 violations, the rank for adjusted budget $.975\%$ and $\alpha=.05/8$. Within that crossing use the ordered uniforms of newly violating paths. If the rank is never reached, choose the last policy.
+
+With 250 and 4,000 release pairs, respectively, the resampled validation rule exceeded 1\% population risk in 7 and 0 of 100 fits (mean work 22.40 and 22.16 seconds). Replacing the proxy validation pairs with 16,000 new independent pairs, at a cost of 64,000 additional original runtimes, gave 1 and 1 (22.12 and 22.18 seconds). The same replicate failed twice under shared paths. The fresh test directly certifies the adjusted population budget with failure probability at most $.00625$ per fit. At these sizes the resampled test only certifies the proxy budget. Neither provides a near-optimality guarantee here.
+
+\microhead{Compression check.}
+For a separate exact test we use five rational tuples, $H=1$, $\Delta=.097$, $K=3$, $h=1/160$ and prices $0,.25,2.5,8$. We enumerate input breakpoints, the stopping grid and all backward translations through each stage. The exact value is nondecreasing between consecutive breaks by induction, and the stored value is constant there. Thus the two one-sided limits and the singleton values suffice. Across 55,828 exact rational comparisons the largest error was $.01405$, below the final bound $4h=.025$. Each earlier stage also met its own bound.
+
+\section{Which cluster states fit the model?}\label{sec:scope}
+\subsection{Jobs that release several GPUs at once}
+Suppose a protected job needs $d\ge2$ interchangeable GPUs. Initially $d-1$ are free. Reserve $d-2$ of them and allow extras on one. At least two units are busy. Define $A,B$ as the first two original \emph{unit} releases, counting all units of a rigid job at the same completion time. When the first completion releases two units, $A=B$ and even an unfinished extra cannot delay the start.
+
+Equation~\eqref{eq:path} and the upper bounds carry over using independent samples of the joint release pair. One may condition on a fixed configuration of ages and widths provided residuals satisfy the support bounds, extras are independent of this pair, the originals are unaffected by launches, and the controller gets no further signal before $A$. A pair is a matched observation of one configuration. It is generally invalid to assemble pairs from unrelated residuals. The individual-runtime lower bounds are worst-case statements for the single-unit model. Some mixed configurations admit full service at zero risk.
+
+\subsection{What can be seen in Helios?}
+We grouped 2020 Helios GPU records~\cite{b9} by physical and virtual cluster, retaining all observed outcomes with positive demand and an actual start. Of 1,580,464 records, 439,539 requested at least two GPUs. For each target with a positive wait, we checked whether a single-GPU job submitted strictly later started strictly before the target.
+
+\begin{table}[tbp]
+\setlength{\tabcolsep}{2.3pt}
+\caption{Counts of waits by target width $d$. Rows need not be nested. The last row can overlap with any handoff category. One start can appear in several waits.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+\thd{Wait condition}&\thd{$d\ge2$}&\thd{$d=2$}&\thd{$d=8$}\\
+\midrule
+\tracerows
+\bottomrule
+\end{tabular*}
+\end{table}
+
+At a match the single is the only GPU job starting at its timestamp. From the reported virtual capacity on the start day subtract GPUs held by jobs that started strictly earlier and finish strictly later. Require at least two busy units and exactly $d-1$ free. Successive matches are consecutive GPU starts on one day with only the first new job ending between them, including the second timestamp. An immediate handoff also requires its end and the next start to coincide.
+
+Counting distinct matching single starts within clusters gives 20,376, of which 4,958 have $B-A>30$ seconds using incumbent end times and counting units. Among 1,250 distinct first starts of immediate handoffs, 593 pass this test. At the wait level, 1,629 of 3,314 matching waits and 108 of 269 waits with immediate handoffs have at least one such qualifying start. Under frozen incumbent completions this gap is necessary for a 30-second breach. Several starts can occur in one wait and one start can serve several waits.
+
+\subsection{Implications}
+The narrow all-single configuration is rare in this screen. The broader release-pair model covers more plausible configurations, but the logs cannot show eligibility, placement, actual reservations, dependence between jobs or causal delay. The screen assumes that simultaneous releases precede starts and uses daily capacity. No trace rows are used as independent validation trials. A prospective study could log the dispatcher's eligibility and reservation snapshot, record the first two incumbent unit releases, and hold out independent episodes within a fixed configuration. It would need evidence that backfills leave those releases unchanged.
+
+
+
+\section{What the guarantee leaves open}
+\subsection{An idle timer changes the problem}
+Our controller can launch immediately or release its claim on the spare GPU for the rest of the episode. This represents a dispatch interface in which rejecting a backfill closes that opportunity. A scheduler able to reserve an idle GPU and revisit the decision on a timer can do substantially better.
+
+For example, take $K=1$, $b=2$, $\Delta=.25$. Each original is equally likely to be uniform on $[1,1.1]$ or $[5,5.1]$. Extras are uniform on $[2,2.1]$. An immediate launch violates exactly when one original is early, an event of probability $1/2$. Any feasible immediate policy launches with probability at most $2\epsilon$, so its expected work is at most $4.2\epsilon$ seconds.
+
+Instead wait until $1.1$ and launch only if no original has finished. This happens with probability $1/4$, and the extra then completes before the opening. The timer earns at least $.5$ seconds with zero risk. This difference is entirely due to information obtained by waiting. The lower bounds and the comparison with the oracle in this paper apply to the immediate-decision class.
+
+\subsection{Conclusions}
+The first two GPU releases determine when an extra job can cause harm. Every immediate policy takes a prefix of a common sequence of potential extras. This structure separates the two history costs. For Theorem~4's regime and $\delta\le1/4$, both costs match their lower bounds up to logarithms. At fixed $a/H>0$ the effective cap is at most $\lceil H/a\rceil$.
+
+For a field study, compare simple and planned policies under the same calibration procedure and measure both short and long delays. The scheduler itself affects the value of prediction~\cite{b11}. One price change suffices on our separation family, and a richer menu can hurt when validation data are scarce. A queue-wide analysis would need to track arrivals and the resources held after the opening. Pre-opening service alone cannot establish a throughput gain.
+
+\balance
+\begin{thebibliography}{99}
+\bibitem{b1} M. Pontier and J. Szpirglas. \reflink{https://doi.org/10.2307/1427325}{Arrêt optimal avec contrainte.} \emph{Advances in Applied Probability} 15(4), 798--812, 1983.
+\bibitem{b2} A. Nissimov and D. G. Feitelson. \reflink{https://doi.org/10.1007/978-3-540-78699-3_6}{Probabilistic Backfilling.} \emph{Job Scheduling Strategies for Parallel Processing}, LNCS 4942, 2008. See pp.~107--109.
+\bibitem{b3} Z. Zhang, Z. Hou, T. Ji, S. Zhao, M. Chen and Y. Liu. \reflink{https://arxiv.org/abs/2608.01725v2}{CENTILE: A Generative Telemetry Foundation Model for Quantile-Driven Resource Management.} arXiv:2608.01725v2, 2026. Proposition~1.
+\bibitem{b4} Z. Wang and I. Grosof. \reflink{https://arxiv.org/pdf/2607.08999v2}{Pareto-Optimal Scheduling in the Half-batch Multiserver-job Model.} arXiv:2607.08999v2, 2026. Theorem~4.1 and Section~5.3.
+\bibitem{b5} A. Piunovskiy and Y. Zhang. \reflink{https://arxiv.org/abs/2307.03158}{Extreme occupation measures in Markov decision processes with a cemetery.} arXiv:2307.03158, 2023. Theorem~2.
+\bibitem{b6} K. Goel, C. Dann and E. Brunskill. \reflink{https://www.ijcai.org/proceedings/2017/237}{Sample Efficient Policy Search for Optimal Stopping Domains.} \emph{IJCAI}, 2017.
+\bibitem{b7} C. Guo, Z. Huang, Z. G. Tang and X. Zhang. \reflink{https://proceedings.mlr.press/v134/guo21a.html}{Generalizing Complex Hypotheses on Product Distributions: Auctions, Prophet Inequalities, and Pandora's Problem.} COLT, PMLR 134, 2021. Theorem~5 and Lemma~6.
+\bibitem{b8} T. Harada, Y. Kawase and H. Sumita. \reflink{https://arxiv.org/abs/2611.02739}{Beyond Monotonicity: Stochastic Online Optimization under Semi-Bandit Feedback.} arXiv:2611.02739, 2026. Section~4.4.
+\bibitem{b9} Q. Hu, P. Sun, S. Yan, Y. Wen and T. Zhang. \reflink{https://doi.org/10.1145/3458817.3476223}{Characterization and Prediction of Deep Learning Workloads in Large-Scale GPU Datacenters.} \emph{SC}, 2021. \reflink{https://github.com/S-Lab-System-Group/HeliosData}{Helios data and schema.}
+\bibitem{b10} C. J. Clopper and E. S. Pearson. \reflink{https://doi.org/10.1093/biomet/26.4.404}{The use of confidence or fiducial limits illustrated in the case of the binomial.} \emph{Biometrika} 26(4), 404--413, 1934.
+\bibitem{b11} D. Leone, A. Borghesi, Z. Kiziltan, F. Antici and A. Acquaviva. \reflink{https://arxiv.org/abs/2612.27045}{Scheduler-Aware Evaluation of Job Duration Prediction in HPC Scheduling.} arXiv:2612.27045, 2026. Tables~7--8.
+\bibitem{b12} A. N. Angelopoulos, S. Bates, E. J. Candès, M. I. Jordan and L. Lei. \reflink{https://arxiv.org/abs/2110.01052v5}{Learn then Test: Calibrating Predictive Algorithms to Achieve Risk Control.} arXiv:2110.01052v5, 2022. Theorem~1.
+\bibitem{b13} T. S. Ferguson. \reflink{https://math.ucla.edu/~tom/Stopping/sr5.pdf}{Optimal Stopping and Applications.} Chapter 5, Theorem~1. Online lecture notes.
+\bibitem{b14} J. Wan, S. R. Sinclair, D. Shah and M. J. Wainwright. \reflink{https://arxiv.org/abs/2409.14557v5}{Exploiting Exogenous Structure for Sample-Efficient Reinforcement Learning.} arXiv:2409.14557v5, 2026. Section~6.2, Theorem~5.
+\bibitem{b15} C. Pla, H. Richard, M. Abeille and V. Perchet. \reflink{https://arxiv.org/abs/2606.25170v3}{Minimax PAC Bounds for Learning in Exogenous Contextual MDPs.} arXiv:2606.25170v3, 2026. Theorem~1.
+\bibitem{b16} S. Vaswani, L. F. Yang and C. Szepesvári. \reflink{https://papers.nips.cc/paper_files/paper/2022/file/14a5ebc9cd2e507cd811df78c15bf5d7-Paper-Conference.pdf}{Near-Optimal Sample Complexity Bounds for Constrained MDPs.} NeurIPS, 2022. Section~5.
+\bibitem{b17} M. Alharbi, M. Roozbehani and M. Dahleh. \reflink{https://arxiv.org/abs/2312.12558}{Sample Efficient Reinforcement Learning with Partial Dynamics Knowledge.} AAAI, 2024.
+\bibitem{b18} X. Tong, Y. Feng and J. J. Li. \reflink{https://doi.org/10.1126/sciadv.aao1659}{Neyman-Pearson classification algorithms and NP receiver operating characteristics.} \emph{Science Advances} 4(2), eaao1659, 2018.
+\bibitem{b19} S. Bates, A. Angelopoulos, L. Lei, J. Malik and M. I. Jordan. \reflink{https://arxiv.org/abs/2101.02703}{Distribution-Free, Risk-Controlling Prediction Sets.} 2021.
+\end{thebibliography}
+\end{document}

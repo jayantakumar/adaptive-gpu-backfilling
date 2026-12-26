@@ -1,0 +1,17 @@
+# Render the reader once at the project root.
+exclude:
+  - build
+  - checks
+  - tools
+  - LICENSES
+  - CITATION.cff
+  - LICENSE
+  - Makefile
+  - README.md
+  - REVIEW.md
+  - paper.html
+  - paper.md
+  - paper.tex
+  - trace_rows.tex
+  - figures-twocolumn
+  - figures

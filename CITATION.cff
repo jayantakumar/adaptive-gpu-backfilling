@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "Please cite the working paper when using these results or checks."
+title: "Adaptive GPU backfilling under a delay budget"
+authors:
+  - name: "Anonymous"
+version: "3"
+date-released: "2026-12-26"
+url: "https://jayantakumar.github.io/adaptive-gpu-backfilling/"
+repository-code: "https://github.com/jayantakumar/adaptive-gpu-backfilling"
+keywords:
+  - GPU scheduling
+  - queueing theory
+  - constrained optimal stopping
+  - sample complexity
+preferred-citation:
+  type: unpublished
+  title: "Adaptive GPU backfilling under a delay budget"
+  authors:
+    - name: "Anonymous"
+  year: 2026
+  month: 12
+  notes: "Working paper, third revision"
+  url: "https://jayantakumar.github.io/adaptive-gpu-backfilling/"
