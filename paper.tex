@@ -1,8 +1,8 @@
 \documentclass[sigconf,screen,nonacm]{acmart}
-% Two-column reading edition of the v3 manuscript.
+% Two-column reading edition of the fourth revision.
 % SPDX-License-Identifier: CC-BY-4.0
 \usepackage{amsmath,booktabs,array}
-\usepackage{balance}
+\usepackage{balance,needspace}
 \setlength{\emergencystretch}{1.5em}
 \citestyle{acmnumeric}
 \settopmatter{printfolios=true}
@@ -25,50 +25,54 @@
 % acmart 1.83 suppresses the PDF author field in nonacm mode.
 \ifdefined\pdfinfo\pdfinfo{/Author (Zeno Sama)}\fi
 \begin{document}
-\title[Adaptive GPU backfilling under a delay budget]{Adaptive GPU backfilling under a delay budget}
+\title[Learning when to stop backfilling under a delay budget]{Learning when to stop backfilling under a delay budget}
 \author{Zeno Sama}
-\authornote{Working paper, third revision, 26 December 2026. \copyright\ 2026 Zeno Sama. Paper and figures under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}. \href{https://github.com/jayantakumar/adaptive-gpu-backfilling}{Code} under MIT.}
+\authornote{Working paper, fourth revision, 26 December 2026. \copyright\ 2026 Zeno Sama. Paper and figures under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}. \href{https://github.com/jayantakumar/adaptive-gpu-backfilling}{Code} under MIT.}
 \begin{abstract}
-A queued job needs two GPUs and only one is free. A scheduler can run a succession of smaller jobs while it waits. How much runtime history suffices to learn when to stop? We study one protected start, immediate launch decisions and a single probability limit $\epsilon$ on exceeding a specified delay. We give a polynomial-time learner that, with high probability, respects this limit and loses at most $\eta$ in normalized pre-opening service against a distribution-aware scheduler at the same limit. With $b$ running jobs and at most $K$ launches, the individual sample costs are $\widetilde O(b/(\epsilon\eta^2))$ original and $\widetilde O(K/(\epsilon\eta^2))$ extra runtimes, for arbitrary bounded laws including atoms. The rates match separate lower bounds up to logarithms in a small-budget regime that allows short jobs. The proof uses the first two GPU releases and a uniform comparison over prefixes of each possible sequence of extra jobs. At a 1\% limit on a synthetic workload, changing the calibration procedure improves work more than planning ahead. Small historical samples often fail to protect the real budget.
+A parallel job is one server short. While it waits, the scheduler can give a free server to a sequence of smaller jobs. Each completion brings a fresh choice, but one probability limit $\epsilon$ governs the entire wait. How much history does the scheduler need to learn when to stop? We show that two random times describe the protected start, according to whether the free server is available or occupied. For bounded positive times and i.i.d.\ extra jobs independent of the openings, a polynomial-time learner meets the limit with high confidence while losing at most $\eta$ in normalized expected service against a scheduler that knows the laws. Up to logarithms, it needs $1/(\epsilon\eta^2)$ independent pairs of opening times and $K/(\epsilon\eta^2)$ independent durations of smaller jobs for a cap of $K$ launches. The first count is independent of $K$ even inside logarithms. Separate lower bounds match in a small-budget regime allowing short jobs. We illustrate the decision in GPU clusters and use historical records to test which assumptions can be checked.
 \end{abstract}
-\keywords{GPU backfilling, queueing theory, constrained optimal stopping, sample complexity}
+\keywords{multiserver jobs, probabilistic backfilling, constrained optimal stopping, sample complexity}
 \maketitle
-\hypersetup{pdfsubject={Working paper, third revision. CC BY 4.0.}}
+\hypersetup{pdfsubject={Working paper, fourth revision. CC BY 4.0.}}
 
 \section*{Introduction}
-Suppose a backfill is still running when the first busy GPU becomes free. It might finish a minute later, yet the waiting job might lose only a second. A second GPU release can end the wait. This observation changes both the event a scheduler must predict and the historical data it should collect.
+A repair needs two technicians together. One is free. If she waits, the repair can begin when the first colleague returns. If she takes a short assignment, how much later might the repair start? Even a long assignment can be harmless. Two colleagues may return together and start the repair themselves.
 
-A scheduler can launch immediately or stop permanently. It sees completed durations but receives no forecasts or progress signals. Can it learn to compete with a scheduler that knows both duration laws, under the same probability budget for the entire wait?
+A scheduler faces the same choice when a parallel job is one server short. It can recover otherwise idle time by running small jobs, a practice called \emph{backfilling}. After each completion it must decide whether to run one more. We ask how to learn these decisions while limiting the probability of delaying a single protected start by more than $\Delta$. Even ten successive launches share one budget.
 
-\microhead{Main result.}
-Theorems~2--4 give separate, nearly matching history requirements. The number of release pairs needed is independent of the launch cap, even in logarithmic terms. Drawing new pairs for every transition would multiply the two costs. Our proof fixes a path of potential extra durations. On this path every policy, even one chosen after seeing the data, selects a prefix. Both the earned service and the violation indicator increase weakly with prefix length. For the extra jobs we bound how much the value function varies as time passes, allowing discontinuities and arbitrarily many decision regions.
+\microhead{What to measure.}
+Record when the protected job could start with the spare server available, and when it could start without that server. Call these times $A$ and $B$. If a small job is running at $A$, delay exceeds $\Delta$ exactly when both its finish and $B$ lie beyond $A+\Delta$. For a job that needs two interchangeable servers these are the first two releases. A GPU job that needs two devices on one node can have quite different opening times.
 
-\microhead{What adaptive decisions buy.}
-In the five-GPU example in Figure~1, responding to a completed duration raises expected service from 59.44 to 84.34 seconds at a 1\% limit. A one-step rule also attains the optimum. We characterize when this works for every price and exhibit a family where \emph{one change of price} can beat any lottery over fixed prices and caps by a factor of order $1/\epsilon$. We also isolate the effects of menu size, calibration and planning in a finite model.
+\microhead{What to learn.}
+Theorems~2--4 and Corollary~1 separate the data needed to learn the joint law of $(A,B)$ from the data needed to learn small-job durations. To see why this can work, fix a possible sequence of small jobs and imagine the protected job never becomes feasible. Each policy launches a prefix of that sequence. Extending the prefix can only increase service and the indicator of excessive delay. This order lets the learner use one sample of opening pairs for every launch decision.
+
+\microhead{What adaptation buys.}
+In the synthetic example of Figure~1, reacting to the first duration raises expected service from 59.44 to 84.34 seconds at a 1\% limit on delays over a minute. The chance of \emph{any} delay rises from 2.23\% to 11.55\%. A one-step rule also attains the optimum. We characterize when this works for every price and exhibit a family where changing the price once can beat any lottery over fixed prices and caps by a factor of order $1/\epsilon$.
 \begin{figure}[tbp]
 \includegraphics[width=\linewidth]{figures-twocolumn/frontier.pdf}
-\caption{An exact five-GPU example with two launches. Left, the optimal frontier and the best randomized count fixed in advance. At 1\%, the one-step rule also attains the optimum. Right, the optimal second launch depends nonmonotonically on the first duration. Section~\ref{sec:example} gives the calculation.}
+\caption{An exact five-server example with two launches. Left, the optimal frontier and the best randomized count fixed in advance. At 1\%, the one-step rule also attains the optimum. Right, the optimal second launch depends nonmonotonically on the first duration. Section~\ref{sec:example} gives the calculation.}
 \Description{The adaptive frontier rises more rapidly than the count frontier. The second launch is allowed at both short and long first durations.}
 \end{figure}
 
 
 \section*{Methods}
-We use finite-horizon proofs, probability flow and paired simulations. A trace screen counts compatible configurations. Sections~\ref{sec:known}--\ref{sec:scope} give protocols and checks.
+We use finite-horizon proofs, probability flow and paired simulations. A trace audit counts compatible configurations and tests whether repeated decisions can be reconstructed. Sections~\ref{sec:known}--\ref{sec:scope} give protocols and checks.
 
 \microhead{Use of generative AI.}
 A human selected the application and research direction and requested adversarial reviews. AI agents formulated the model and results, developed the proofs, searched the literature, wrote and ran code, produced the figures and text, and simulated the reviews. Independent human verification and a production evaluation remain outstanding.
-\section{One spare GPU and a random opening}
-Backfilling uses capacity that would sit idle until a larger job can start. We isolate one such gap.
+\section{One protected start}\label{sec:model}
+\subsection{Two opening times}
+One server is available for optional work. Let $A$ be the first time the protected job could start if this server stayed free. Let $B$ be the first time it could start if this server were unavailable throughout. Assume $a\le A\le B\le H$ for constants $0<a<H$. At time $t$ the protected job is feasible exactly when $t\ge A$ if the spare is free and $t\ge B$ otherwise, regardless of its earlier use. Cleanup after an extra must leave no lingering constraint. The pair has joint law $Q$. The coordinates may be dependent and ties are allowed.
 
-\subsection{The experiment}
-At time zero, $b=n-1\ge2$ independent original jobs have just started on $n$ interchangeable GPUs. Each uses one GPU. A protected job needs any two GPUs together. Denote the first two original completion times, counting ties, by $A\le B$. With the spare GPU left idle the protected start is $A$. Couple every policy to those same original durations.
+The scheduler may launch a small job, called an \emph{extra}, at time zero and immediately upon each extra completion strictly before $A$. Declining ends the opportunity. At most $K\ge1$ extras can run, one at a time without interruption. Their durations $U_i$ are i.i.d.\ with law $P$ on $[a,H]$, independent of the opening pair. Each launch has a candidate available. Extras leave both opening times unchanged. The protected job starts as soon as feasible and wins ties.
 
-On the spare GPU the controller can launch one extra job now. Whenever an extra completes strictly before $A$, it may launch another immediately. It may stop permanently at any decision. The cap is $K\ge1$ launches. Jobs cannot be interrupted. At and after $A$ there are no new launches, and the protected job starts as soon as two GPUs are free. It wins all ties.
+Before $A$ the scheduler observes elapsed time, completed extra durations and the fact that $A$ has yet to occur. It may randomize independently. There are no other signals. The oracle knows the laws but observes the same history. A controller that observes partial releases or revisits a decision on a timer has a different information set.
 
-Original durations are i.i.d.\ within their class, as are extra durations $U_i$ within theirs. The classes are independent, with possibly different laws on $[a,H]$, $0<a<H$. There is no interference or progress information. A causal policy may use elapsed time, past completions and independent randomness. Future durations are hidden even from the oracle, which knows their distributions.
+\subsection{Interchangeable servers}
+Let $b=n-1\ge2$ original jobs start at time zero on $n$ servers. Each occupies one server. A waiting job needs any two together. With the spare free, the first original completion suffices. With it occupied, two completions suffice. Thus $A,B$ are the first two order statistics, counting ties. In the \emph{fresh-job model}, the original durations are i.i.d.\ with law $F$ on $[a,H]$, independent of the extras. Sampling one pair directly from this model costs $b$ original durations. We distinguish this cost from observing one pair in a running system.
 \begin{figure}[tbp]
 \includegraphics[width=\linewidth]{figures-twocolumn/timing.pdf}
-\caption{Two executions with $A=100$ and identical extra jobs. When $B=115$, the protected job starts after 15 seconds of additional waiting. When $B=190$, it waits 90 extra seconds. Both recover 100 GPU-seconds before $A$. Only the second breaches a 60-second allowance.}
+\caption{Two executions with $A=100$ and identical extra jobs. When $B=115$, the protected job starts after 15 seconds of additional waiting. When $B=190$, it waits 90 extra seconds. Both recover 100 seconds of service before $A$. Only the second breaches a 60-second allowance.}
 \Description{Two timelines share the first release but differ in the second release.}
 \end{figure}
 
@@ -83,14 +87,13 @@ Write $T$ for the protected start, $W$ for time spent on extra jobs before $A$, 
 \end{equation}
 Work includes partial service. Crediting service after $A$ could reward making the protected job wait. The risk in~\eqref{eq:target} averages over a fresh episode, including the policy's randomization. It is a single budget for the entire wait. It need not hold conditional on every history. It leaves delays of at most $\Delta$ unrestricted.
 
-The statistical model assumes fresh independent originals. The control reduction needs only an ordered pair $(A,B)$ independent of the extras. Section~\ref{sec:scope} uses this observation for running jobs of different ages and widths.
-
+The known-law recursion and the learning upper bounds use the pair model. The hazard-rate example and the individual-runtime lower bounds use the fresh-job model. Section~\ref{sec:scope} gives a placement example and a trace audit.
 
 \section{A stopping rule for known runtime laws}
 \microhead{Virtual path.}
-Write $S_j=\sum_{i=1}^j U_i$ and $S_0=0$. Run the controller as if no original had finished. Its intended count $N\le K$ is a stopping time for the extras and its random seed. Fix a measurable action on every history, using the same extension across laws. Before $A$ the actual and virtual observations agree. Conversely, execute any such stopping time until $A$ and let any job already launched finish. Thus the virtual formulation covers every allowed policy.
+Write $S_j=\sum_{i=1}^j U_i$ and $S_0=0$. Run the controller as if the opening had yet to occur. Its intended count $N\le K$ is a stopping time for the extras and its random seed. Fix a measurable action on every history, using the same extension across laws. Before $A$ the actual and virtual observations agree. Conversely, execute any such stopping time until $A$ and let any job already launched finish. Thus the virtual formulation covers every allowed policy.
 
-The spare GPU works continuously up to $\min(S_N,A)$. If $S_j<A<S_{j+1}$ for $j<N$, then $T=\min(S_{j+1},B)$. Otherwise $T=A$. At most one interval contains $A$ strictly, so
+The spare server works continuously up to $\min(S_N,A)$. If $S_j<A<S_{j+1}$ for $j<N$, then $T=\min(S_{j+1},B)$. Otherwise $T=A$. At most one interval contains $A$ strictly, so
 \begin{equation}
  \begin{aligned}
  W &=\min(S_N,A),\\
@@ -161,12 +164,12 @@ Conversely, a drop with positive probability at $t$ implies $r(t),p(t)>0$. At $\
 Continuity in the price gives a slightly higher price with a strictly negative immediate gain and a strictly positive two-step gain. Local stops too early. This proves the equivalence. A drop at one state alone says little about retuning a price from time zero. \hfill$\square$
 
 \subsection{A condition on the service laws}
-At $\Delta=0$, let originals be absolutely continuous with increasing hazard $h_F=f/\bar F$ and let the extra survival $\bar G$ be log-concave. For live $t$, integrating the unique first release in~\eqref{eq:gp} gives
+In the fresh-job model at $\Delta=0$, let originals be absolutely continuous with increasing hazard $h_F=f/\bar F$ and let the extra survival $\bar G$ be log-concave. For live $t$, integrating the unique first release in~\eqref{eq:gp} gives
 \[
  c(t)=b\,\E_{\mu_t} h_F(x),\qquad
  \mu_t(dx)\ \propto\ \Ind_{\{x>t\}}\bar F(x)^b\bar G(x-t)\,dx .
 \]
-For $s>t$, $\bar G(x-s)/\bar G(x-t)$ increases weakly on the common support by log-concavity. Both support endpoints move weakly right. The two normalized densities therefore cross at most once from lower to higher, so the expectation of an increasing hazard rises. This proves~\eqref{eq:local}. For positive allowances a bounded law can have $p(t)=0$ near its endpoint despite positive work. The corollary is specific to zero allowance.
+For $s>t$, $\bar G(x-s)/\bar G(x-t)$ increases weakly on the common support by log-concavity. Both support endpoints move weakly right. The two normalized densities therefore cross at most once from lower to higher, so the expectation of an increasing hazard rises. This proves~\eqref{eq:local}. For positive allowances a bounded law can have $p(t)=0$ near its endpoint despite positive work. This sufficient condition is specific to zero allowance.
 
 
 
@@ -257,7 +260,7 @@ Launch one alone has ratio $56.8181788/P_0>9742$. Price 9500 buys just the bundl
 Our focus is exact feasibility and separate sample costs without dependence on the number of distinct service times.
 
 \subsection{The single launch and the priced recursion}
-Nissimov and Feitelson~\cite[p.~107]{b2} estimate how likely a candidate is to postpone the first job. In their release-count criterion set $c_q=1$ and $c=2$. For positive runtimes at time zero the event is $A<U,\ B>A$, precisely~\eqref{eq:gp} with $\Delta=0$. The issue here is how to spend one probability budget over an adaptive sequence of launches. Estimated walltime overruns~\cite{b3} can occur even when another GPU frees in time. The steady-state frontier of Wang and Grosof~\cite{b4} instead relates throughput and mean response under an ongoing stream of large jobs.
+Nissimov and Feitelson~\cite[p.~107]{b2} estimate how likely a candidate is to postpone the first job. In their release-count criterion set $c_q=1$ and $c=2$. For positive runtimes at time zero the event is $A<U,\ B>A$, precisely~\eqref{eq:gp} with $\Delta=0$. The issue here is how to spend one probability budget over an adaptive sequence of launches. Estimated walltime overruns~\cite{b3} can occur even when another server becomes free in time. The steady-state frontier of Wang and Grosof~\cite{b4} instead relates throughput and mean response under an ongoing stream of large jobs.
 
 Once~\eqref{eq:path} is available, Theorem~1 is an application of randomized constrained stopping~\cite{b1}. Even the existence of a two-policy mixture follows from~\cite[Theorem~2]{b5}. Add the remaining horizon to the state, charge $1-g$ on termination and $p$ on continuation, and absorb on stopping. The former is continuous and the latter lower semicontinuous by Fatou's lemma for open-interval indicators. The transition is weakly continuous and the finite horizon bounds occupation mass. The direct proof specifies the two policies and handles atoms.
 
@@ -288,8 +291,8 @@ Indeed $G(t)-g(t)\ge\E U/4>.10>1/(4n)$, so continuation always wins. Since $G$ v
 
 Consider also the decomposition in \cite[Theorem~3.7]{b8} for the natural tree revealing extras first and the originals at termination. Normalize the leaf payoff to $(W+1-\Ind_{\rm harm})/2$, where harm means a violation. On the two-launch leaf with second duration $.30$ and originals $(x_i,1)$ the payoff is constant in $t\in I$. A nonincreasing residual forces the common immediate term for the first duration to be nondecreasing there. With second duration $.50$ and the same originals the payoff jumps up by $1/2$ at $x_i$, so that term must rise by at least $1/2$ across each of $n$ disjoint intervals. This contradicts its range $[0,1]$. The obstruction concerns this encoding. It leaves open other reductions. Harada et al.~\cite[p.~34]{b8} also discuss an earlier variation argument. Lemma~1 uses variation to cover shifts of the true values, then controls their empirical variances.
 
-\section{Learning from paired releases and extras}\label{sec:base}
-First allow any law $Q$ of the ordered releases $a\le A\le B\le H$, independent of the extra law $P$. A paired observation costs $b$ original durations in the fresh-job model. All historical observations are complete, independent across draws, and independent of deployment.
+\section{Learning from opening times and extra jobs}\label{sec:base}
+Use the law $Q$ of the ordered openings $a\le A\le B\le H$, independent of the extra law $P$. A paired observation costs $b$ original durations in the fresh-job model. All historical observations are complete, independent across draws, and independent of deployment.
 
 \claim{Theorem 2. Learning at a fixed risk budget.}{Let $0<\epsilon,\eta,\delta<1$. For any $Q,P$ as above, including atoms, the algorithm below returns a randomized policy $\widehat\pi$ satisfying
 \begin{equation}
@@ -297,7 +300,7 @@ First allow any law $Q$ of the ordered releases $a\le A\le B\le H$, independent 
  v(\widehat\pi)\ge\op(\epsilon)-\eta\right\}\ge1-\delta.
  \label{eq:pac}
 \end{equation}
-It uses $m+\ell$ release pairs and $m+K\ell$ extra observations, where sufficient choices satisfy
+It uses $m+\ell$ opening pairs and $m+K\ell$ extra observations, where sufficient choices satisfy
 $m=\widetilde O(K/(\epsilon\eta^2))$ and $\ell=\widetilde O(1/(\epsilon\eta^2))$. Logarithms in $K,1/\epsilon,1/\eta,1/\delta$ are suppressed. The computation uses polynomially many real operations (including logs) and comparisons in the sample sizes, $K$ and the inverse tolerances.}
 
 The probability in~\eqref{eq:pac} is over fitting and validation data and any independent learner randomness. Inside the braces, risk and reward are population quantities for an independent episode, averaged over the policy's randomization. The comparator has the same budget. Section~\ref{sec:pairs} reduces the number of original samples by generating pairs from an estimated joint law.
@@ -452,20 +455,20 @@ Set $\alpha=\delta/4$ and $u=(1-\eta/8)\epsilon$. A binomial lower-tail bound gi
 Exact uncompressed tables already give nested policies. Independently compressed tables need the minimum operation or an explicit nesting check. At $\epsilon=.01,\eta=.10,\delta=.05$ the sufficient validation count here is $5{,}608{,}995$ after rounding up. The large fitting guarantee is unchanged.
 
 \section{Separating the two history costs}\label{sec:pairs}
-Drawing $b$ original runtimes for every tuple in Theorem~2 multiplies $b$ by $K$. To avoid this product, learn the joint release law once. The key is that conditioned on all potential extra durations, even a data-dependent controller selects just one prefix.
+Drawing $b$ original runtimes for every tuple in Theorem~2 multiplies $b$ by $K$. To avoid this product, learn the joint law of the two openings once. The key is that conditioned on all potential extra durations, even a data-dependent controller selects just one prefix.
 
-\claim{Theorem 3. Separate histories.}{There is a polynomial algorithm satisfying~\eqref{eq:pac} with simultaneous individual sample bounds
+\claim{Theorem 3. Separate histories.}{For any ordered opening law $Q$, a polynomial algorithm satisfies~\eqref{eq:pac} with simultaneous sample bounds
 \[
- m_X=\widetilde O\!\left(\frac{b}{\epsilon\eta^2}\right),\qquad
+ m_Q=\widetilde O\!\left(\frac{1}{\epsilon\eta^2}\right),\qquad
  m_U=\widetilde O\!\left(\frac{K}{\epsilon\eta^2}\right).
 \]
-The original count has no dependence on $K$, even inside the logarithms. For an arbitrary ordered release law replace $m_X$ by $m_X/b$ independent release pairs.}
+Here $m_Q$ counts independent opening pairs and $m_U$ counts independent extra durations. The pair count has no dependence on $K$, even inside logarithms. In the fresh-job model $m_X=b\,m_Q$ individual original durations suffice.}
 
 \microhead{Proof.}
-Let $\tau=\epsilon\eta/64$, $J=1+\lfloor1/\tau\rfloor$ and $z=\log(16J/(\delta\tau))$. Draw $n_Q$ independent release pairs, rounding $2048z/(\epsilon\eta^2)$ up to the next power of two. Denote their empirical joint law by $Q_{n_Q}$. Primes replace $Q$ by $Q_{n_Q}$ while keeping the true extra law. Set $x=z/n_Q$.
+Let $\tau=\epsilon\eta/64$, $J=1+\lfloor1/\tau\rfloor$ and $z=\log(16J/(\delta\tau))$. Draw $n_Q$ independent opening pairs, rounding $2048z/(\epsilon\eta^2)$ up to the next power of two. Denote their empirical joint law by $Q_{n_Q}$. Primes replace $Q$ by $Q_{n_Q}$ while keeping the true extra law. Set $x=z/n_Q$.
 
 \subsection{A uniform comparison over all policies}
-Fix a full vector of potential extra durations and its partial sums $s_j$. For each $0\le j\le K$ define functions of the release pair by
+Fix a full vector of potential extra durations and its partial sums $s_j$. For each $0\le j\le K$ define functions of the opening pair by
 \[
  w_j=\min(s_j,A)/H,\qquad
  d_j=\sum_{i<j}\Ind_{\{s_i<A,\ s_{i+1}>A+\Delta,\ B>A+\Delta\}} .
@@ -483,7 +486,7 @@ By Fubini and Markov, except with probability $\delta/2$ over the pairs, the bad
 \]
 
 \microhead{Algorithm 2.}
-Conditional on the original pairs, run Algorithm~1 at $((1-\eta/4)\epsilon,\eta/4,\delta/2)$. Draw each fitting and validation pair independently with replacement from $Q_{n_Q}$. Use fresh extra observations. Resampling bits count as learner randomness. Mixing a true optimizer with stopping of weight $\eta/2$ gives proxy risk at most $(1-3\eta/8)\epsilon$. A truly unsafe rule has proxy risk above $(1-\eta/8)\epsilon$. Thus the result is safe and loses at most $\eta/2+\eta/4+2\eta/16$ work. Union bound the two failures. The cost is $bn_Q$ originals and the extra count of Theorem~2 at the adjusted tolerances. \hfill$\square$
+Conditional on the original pairs, run Algorithm~1 at $((1-\eta/4)\epsilon,\eta/4,\delta/2)$. Draw each fitting and validation pair independently with replacement from $Q_{n_Q}$. Use fresh extra observations. Resampling bits count as learner randomness. Mixing a true optimizer with stopping of weight $\eta/2$ gives proxy risk at most $(1-3\eta/8)\epsilon$. A truly unsafe rule has proxy risk above $(1-\eta/8)\epsilon$. Thus the result is safe and loses at most $\eta/2+\eta/4+2\eta/16$ work. Union bound the two failures. The cost is $m_Q=n_Q$ pairs (or $bn_Q$ originals) and the extra count of Theorem~2 at the adjusted tolerances. \hfill$\square$
 
 
 
@@ -525,6 +528,18 @@ For the extra test take all originals uniform on $[.50,.55]$. The first release 
 
 
 
+\Needspace{10\baselineskip}
+\claim{Corollary 1. Cost of observing opening pairs.}{Under the conditions of Theorem~4, a learner for all ordered opening laws requires at least
+\[
+ m_Q \ \ge\ \frac{\kl(1-\delta\,\|\,\delta)}{108\,\epsilon\eta^2}
+\]
+independent pairs in the worst case, even with $P$ known. The lower bound on $m_U$ in Theorem~4 also applies with $Q$ known.}
+
+\microhead{Proof.}
+Use the fresh-job subclass with $b=2$. Split $2m_Q$ independent original durations into disjoint pairs and sort within each pair. Running the proposed pair learner on the resulting observations would solve the original problem with $m_X=2m_Q$. The second inequality of Theorem~4 gives the claim. For the extra bound the known original law already determines $Q$, so the first inequality applies. \hfill$\square$
+
+For $\delta\le1/4$, Theorem~3 and Corollary~1 therefore match up to logarithms for both types of history. The lower bounds concern different hard instances. Some particular configurations, such as $A=B$ almost surely, require no learning to decide whether to fill.
+
 \section{Overlapping runtime distributions}\label{sec:known}
 A precommitted count ignores everything the controller sees. To measure the value of looking ahead, we also compare to an adaptive rule that considers only the next launch. We use integer seconds so the known-law calculation is a finite dynamic program. This experiment tests the oracle and the baselines. It does not measure how fast the statistical bound is approached.
 
@@ -552,7 +567,7 @@ The first expression sums expected occupied seconds. The second singles out the 
 \caption{A 1\% cap on the probability of more than 30 seconds of added delay. With one launch the risk is 0.603\%. At the other caps all three policies use the full budget. Results are expectations from probability flow, with no Monte Carlo noise.}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
 \toprule
- & \multicolumn{3}{c}{\thd{Expected GPU-seconds}} &\multicolumn{2}{c}{\thd{Chance of any delay}}\\
+ & \multicolumn{3}{c}{\thd{Expected service (s)}} &\multicolumn{2}{c}{\thd{Chance of any delay}}\\
 \cmidrule(lr){2-4}\cmidrule(lr){5-6}
 \thd{Cap} &\thd{Count}&\thd{Local}&\thd{Optimal}&\thd{Local}&\thd{Optimal}\\
 \midrule
@@ -628,7 +643,7 @@ Exploratory checks on the initial seeds motivated a second experiment. We fixed 
 
 \begin{table}[tbp]
 \setlength{\tabcolsep}{2.3pt}
-\caption{Mean work in GPU-seconds on fresh fits at 1\%. The final columns give the percentage of episodes with any delay and the number of unsafe fits at 16,000 episodes.}
+\caption{Mean service in seconds on fresh fits at 1\%. The final columns give the percentage of episodes with any delay and the number of unsafe fits at 16,000 episodes.}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
 \toprule
 \thd{Rule} & \thd{250} & \thd{1,000} & \thd{4,000} & \thd{16,000} & \thd{Any delay} & \thd{Unsafe}\\
@@ -690,11 +705,23 @@ With 250 and 4,000 release pairs, respectively, the resampled validation rule ex
 \microhead{Compression check.}
 For a separate exact test we use five rational tuples, $H=1$, $\Delta=.097$, $K=3$, $h=1/160$ and prices $0,.25,2.5,8$. We enumerate input breakpoints, the stopping grid and all backward translations through each stage. The exact value is nondecreasing between consecutive breaks by induction, and the stored value is constant there. Thus the two one-sided limits and the singleton values suffice. Across 55,828 exact rational comparisons the largest error was $.01405$, below the final bound $4h=.025$. Each earlier stage also met its own bound.
 
-\section{Which cluster states fit the model?}\label{sec:scope}
+\section{Application to GPU clusters}\label{sec:scope}
+A GPU scheduler can sometimes place a smaller job in a gap before a larger job starts. The reduction in Section~\ref{sec:model} tells us which times to measure and which scheduling details can invalidate the calculation.
 \subsection{Jobs that release several GPUs at once}
 Suppose a protected job needs $d\ge2$ interchangeable GPUs. Initially $d-1$ are free. Reserve $d-2$ of them and allow extras on one. At least two units are busy. Define $A,B$ as the first two original \emph{unit} releases, counting all units of a rigid job at the same completion time. When the first completion releases two units, $A=B$ and even an unfinished extra cannot delay the start.
 
 Equation~\eqref{eq:path} and the upper bounds carry over using independent samples of the joint release pair. One may condition on a fixed configuration of ages and widths provided residuals satisfy the support bounds, extras are independent of this pair, the originals are unaffected by launches, and the controller gets no further signal before $A$. A pair is a matched observation of one configuration. It is generally invalid to assemble pairs from unrelated residuals. The individual-runtime lower bounds are worst-case statements for the single-unit model. Some mixed configurations admit full service at zero risk.
+
+\subsection{When the first two releases give the wrong answer}
+Suppose a job needs both GPUs of a single node. Exactly one GPU is free in a fixed pool of at least two compatible two-GPU nodes. No other allocations begin and incumbents release resources permanently. Let $C$ be the residual time on the spare's companion GPU. Let $D$ be the earliest time any other node empties, the minimum over those nodes of their last release times. Then
+\[
+ A=\min(C,D),\qquad B=D .
+\]
+Indeed, the spare's node becomes feasible at $C$ if the spare stays free. Without it only another empty node suffices. If an extra spans $A$ and finishes at $e$, either $D=A$ and the job starts immediately, or $C=A$ and the first feasible time is $\min(e,D)$.
+
+For example, let the companion finish at 100 and the two GPUs on the only other node finish at 10 and 180. The first two releases occur at 10 and 100, yet the job needs the pair $(100,180)$. A backfill finishing at 90 causes zero delay. Using the first two releases would predict 80 seconds of delay.
+
+This is a pathwise calculation. For the learning guarantee, $A,B$ must satisfy the support and independence assumptions, and both oracle and learner must observe only the history in Section~\ref{sec:model}. The release at 10 could itself reveal useful information if shown to the scheduler. A fixed compatible pool also excludes changes in eligibility and interference from other allocations.
 
 \subsection{What can be seen in Helios?}
 We grouped 2020 Helios GPU records~\cite{b9} by physical and virtual cluster, retaining all observed outcomes with positive demand and an actual start. Of 1,580,464 records, 439,539 requested at least two GPUs. For each target with a positive wait, we checked whether a single-GPU job submitted strictly later started strictly before the target.
@@ -711,27 +738,61 @@ We grouped 2020 Helios GPU records~\cite{b9} by physical and virtual cluster, re
 \end{tabular*}
 \end{table}
 
-At a match the single is the only GPU job starting at its timestamp. From the reported virtual capacity on the start day subtract GPUs held by jobs that started strictly earlier and finish strictly later. Require at least two busy units and exactly $d-1$ free. Successive matches are consecutive GPU starts on one day with only the first new job ending between them, including the second timestamp. An immediate handoff also requires its end and the next start to coincide.
+At a match the single is the only GPU job starting in that virtual cluster at its timestamp. From the reported virtual capacity on the start day subtract GPUs held by jobs that started strictly earlier and finish strictly later. Require at least two busy units and exactly $d-1$ free. Successive matches are consecutive GPU starts on one day with only the first new job ending between them, including the second timestamp. An immediate handoff also requires its end and the next start to coincide.
 
 Counting distinct matching single starts within clusters gives 20,376, of which 4,958 have $B-A>30$ seconds using incumbent end times and counting units. Among 1,250 distinct first starts of immediate handoffs, 593 pass this test. At the wait level, 1,629 of 3,314 matching waits and 108 of 269 waits with immediate handoffs have at least one such qualifying start. Under frozen incumbent completions this gap is necessary for a 30-second breach. Several starts can occur in one wait and one start can serve several waits.
 
-\subsection{Implications}
-The narrow all-single configuration is rare in this screen. The broader release-pair model covers more plausible configurations, but the logs cannot show eligibility, placement, actual reservations, dependence between jobs or causal delay. The screen assumes that simultaneous releases precede starts and uses daily capacity. No trace rows are used as independent validation trials. A prospective study could log the dispatcher's eligibility and reservation snapshot, record the first two incumbent unit releases, and hold out independent episodes within a fixed configuration. It would need evidence that backfills leave those releases unchanged.
+\subsection{Can we reconstruct repeated decisions?}
+Join consecutive immediate handoffs into maximal sequences, keeping a common waiting target and unchanged incumbent opening times. Include singletons. Of 19,126 sequences, 456 contain at least two launches. For each sequence take the earliest submitted common target, resolving ties by input order. The 456 sequences select only 123 distinct target records. Ten account for 254 sequences. Of the 456, 272 admit multiple targets.
+
+We checked two sources of ambiguity. First, did all extras arrive strictly before their respective launches? Second, did the modeled start stay on the head's date with no competing GPU starts strictly between the head and that start?
+
+\Needspace{4\baselineskip}
+For the second check, freeze incumbent releases. If $E$ is the end of the last extra, the modeled start in absolute time is
+\[
+ T^*=A+\max\{0,\min(E,B)-A\}.
+\]
+Of the 456 sequences, 11 pass the first check, 79 the second and none both. Same-second submissions may be valid. These conservative checks measure sensitivity to the logs' resolution and competing starts. They use later events and cannot define a prospective enrollment rule.
+
+A separate check compares $T^*$ to the logged start of the selected target. Of all 19,126 sequences, 2,325 agree exactly. Even this agreement cannot establish that the scheduler protected that target. The discrepancy can reflect placement, competing jobs, priority or dispatch latency. Neither the 456 sequences nor the 123 selected targets form an independent sample for a safety claim.
+
+\subsection{An independent check of placement}
+MIT Supercloud~\cite{b20} records eligibility, start and node assignment. We used the 395,914 rows in its 202201 accounting CSV. The release description lists 460,497 jobs. The discrepancy is unresolved. We required matching requested and allocated Volta GPU counts, one node requested and allocated, ordered timestamps, positive service and no suspension. Of 16,150 requests for two Voltas, 16,066 passed and 12,378 started strictly after eligibility.
+
+For each such wait count one-Volta requests submitted later than the target in the same partition, starting strictly between its eligibility and start. Require at least two distinct start seconds. Table~\ref{tab:mit} measures sensitivity to eventual placement and to the raw scheduler flag. The latter is a diagnostic filter. We have no verified mapping from a flag to a specific protected job.
+
+\begin{table}[tbp]
+\caption{MIT Supercloud. Waits with at least two distinct smaller-job start times under four filters. The denominator is 12,378 throughout.}
+\label{tab:mit}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+\thd{Location of smaller jobs} & \thd{All flags} & \thd{Flag $=8$}\\
+\midrule
+Same partition & 5,908 & 4,408\\
+Also on target's eventual node & 533 & 205\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+In 184 of the 205 waits at lower right, one such interval ends strictly before another begins. Even then, the two jobs may have used different GPUs. The eventual node need not have been eligible earlier. We also found 47 records with more Voltas allocated than twice the node count. A two-GPU node model therefore needs independent verification. These counts measure overlaps in eligible waits. The Helios sequences impose the stronger requirement of immediate handoffs.
+
+\subsection{What a field test would need}
+Enroll at the first eligible decision for each protected job, including decisions to leave the spare idle. Log available placements, reservations, the candidate set, dispatch order and both openings. First check that protected jobs in an isolated idle arm start at $A$. Then test for interference. Delay relative to an idle start on the same path requires evidence that launches leave the opening unchanged. Randomizing policies estimates mean differences, but separate start-time distributions do not determine the chance of a 30-second loss for the same request. Without an identified idle start, a prespecified reservation deadline gives a different, observable endpoint.
 
 
 
 \section{What the guarantee leaves open}
 \subsection{An idle timer changes the problem}
-Our controller can launch immediately or release its claim on the spare GPU for the rest of the episode. This represents a dispatch interface in which rejecting a backfill closes that opportunity. A scheduler able to reserve an idle GPU and revisit the decision on a timer can do substantially better.
+Our controller can launch immediately or release its claim on the spare server for the rest of the episode. This represents a dispatch interface in which rejecting a backfill closes that opportunity. A scheduler able to reserve an idle server and revisit the decision on a timer can do substantially better.
 
 For example, take $K=1$, $b=2$, $\Delta=.25$. Each original is equally likely to be uniform on $[1,1.1]$ or $[5,5.1]$. Extras are uniform on $[2,2.1]$. An immediate launch violates exactly when one original is early, an event of probability $1/2$. Any feasible immediate policy launches with probability at most $2\epsilon$, so its expected work is at most $4.2\epsilon$ seconds.
 
 Instead wait until $1.1$ and launch only if no original has finished. This happens with probability $1/4$, and the extra then completes before the opening. The timer earns at least $.5$ seconds with zero risk. This difference is entirely due to information obtained by waiting. The lower bounds and the comparison with the oracle in this paper apply to the immediate-decision class.
 
 \subsection{Conclusions}
-The first two GPU releases determine when an extra job can cause harm. Every immediate policy takes a prefix of a common sequence of potential extras. This structure separates the two history costs. For Theorem~4's regime and $\delta\le1/4$, both costs match their lower bounds up to logarithms. At fixed $a/H>0$ the effective cap is at most $\lceil H/a\rceil$.
+A protected start can depend on two times, the opening with a server available and the opening without it. This description covers interchangeable workers and some fixed placement constraints. Every immediate policy takes a prefix of a common sequence of potential extras. This separates the two history costs. For Theorem~4's regime and $\delta\le1/4$, both costs match their lower bounds up to logarithms. At fixed $a/H>0$ the effective cap is at most $\lceil H/a\rceil$.
 
-For a field study, compare simple and planned policies under the same calibration procedure and measure both short and long delays. The scheduler itself affects the value of prediction~\cite{b11}. One price change suffices on our separation family, and a richer menu can hurt when validation data are scarce. A queue-wide analysis would need to track arrivals and the resources held after the opening. Pre-opening service alone cannot establish a throughput gain.
+Compare simple and planned policies under the same calibration procedure and measure both short and long delays. The scheduler itself affects the value of prediction~\cite{b11}. One price change suffices on our separation family, and a richer menu can hurt when validation data are scarce. A queue-wide analysis would need to track arrivals and the resources held after the opening. Pre-opening service alone cannot establish a throughput gain.
 
 \balance
 \begin{thebibliography}{99}
@@ -754,5 +815,6 @@ For a field study, compare simple and planned policies under the same calibratio
 \bibitem{b17} M. Alharbi, M. Roozbehani and M. Dahleh. \reflink{https://arxiv.org/abs/2312.12558}{Sample Efficient Reinforcement Learning with Partial Dynamics Knowledge.} AAAI, 2024.
 \bibitem{b18} X. Tong, Y. Feng and J. J. Li. \reflink{https://doi.org/10.1126/sciadv.aao1659}{Neyman-Pearson classification algorithms and NP receiver operating characteristics.} \emph{Science Advances} 4(2), eaao1659, 2018.
 \bibitem{b19} S. Bates, A. Angelopoulos, L. Lei, J. Malik and M. I. Jordan. \reflink{https://arxiv.org/abs/2101.02703}{Distribution-Free, Risk-Controlling Prediction Sets.} 2021.
+\bibitem{b20} S. Samsi, M. Weiss, D. Bestor et al. \reflink{https://doi.org/10.1109/HPEC49654.2021.9622850}{The MIT Supercloud Dataset.} \emph{HPEC}, 2021. \reflink{https://registry.opendata.aws/dcc/}{202201 release}, accessed 26 December 2026.
 \end{thebibliography}
 \end{document}

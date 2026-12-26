@@ -1,0 +1,5 @@
+check_ledger,array_sentinel_only,waits,any,two_or_more_times,strictly_disjoint
+0,0,12378,453,205,184
+0,1,9020,302,113,104
+1,0,12335,435,197,176
+1,1,8981,284,111,102

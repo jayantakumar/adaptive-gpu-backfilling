@@ -2,6 +2,7 @@
 exclude:
   - build
   - checks
+  - trace-validation
   - tools
   - LICENSES
   - CITATION.cff

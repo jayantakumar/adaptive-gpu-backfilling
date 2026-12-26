@@ -15,6 +15,9 @@ build:
 	mkdir -p build
 
 check: | build
+	$(PYTHON) -B checks/openings.py
+	$(PYTHON) -B -m unittest discover -s trace-validation/replay -v
+	$(PYTHON) -B trace-validation/design/planning.py
 	$(PYTHON) -B checks/check.py
 	$(PYTHON) -B checks/revision_checks.py -v
 	$(PYTHON) -B checks/verify_v3.py

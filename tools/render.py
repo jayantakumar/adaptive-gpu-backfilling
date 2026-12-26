@@ -14,17 +14,17 @@ import subprocess
 
 source = Path("paper.tex").read_text()
 aux = Path("build/paper.aux").read_text()
-labels = dict(re.findall(r"^\\newlabel\{((?:eq|sec):[^}]+)\}\{\{([^}]*)\}", aux, re.M))
+labels = dict(re.findall(r"^\\newlabel\{((?:eq|sec|tab):[^}]+)\}\{\{([^}]*)\}", aux, re.M))
 cites = dict(re.findall(r"^\\bibcite\{(\w+)\}\{\{(\d+)\}", aux, re.M))
 title = re.search(r"\\title(?:\[[^]]+\])?\{(.+)\}", source)[1]
 author = re.search(r"\\author\{(.+)\}", source)[1]
-revision = "26 December 2026 · Third revision"
+revision = "26 December 2026 · Fourth revision"
 site = "https://jayantakumar.github.io/adaptive-gpu-backfilling/"
 repo = "https://github.com/jayantakumar/adaptive-gpu-backfilling"
 license_url = "https://creativecommons.org/licenses/by/4.0/"
 published = datetime.strptime(revision.split(" · ")[0], "%d %B %Y").date()
-description = ("How much runtime history does a GPU scheduler need to recover idle time "
-               "while limiting the risk of delaying a protected job?")
+description = ("How much history does a scheduler need to learn when to stop backfilling "
+               "while protecting a parallel job? Includes evidence from Helios and MIT Supercloud.")
 body = source[source.index(r"\begin{abstract}"):source.index(r"\end{document}")]
 body = re.sub(r"\\keywords\{.*\}", "", body).replace(r"\maketitle", "")
 body = re.sub(r"\\hypersetup\{.*\}", "", body)
@@ -69,12 +69,15 @@ def prepare(text):
     return text.replace(r"\hfill$\square$", "\n" + r"\qed")
 
 
+body = re.sub(r"^\\Needspace\{\d+\\baselineskip\}$", "", body, flags=re.M)
 body = prepare(body)
 
 
 def anchor(key):
     if key.startswith("eq:"):
         return "equation-" + labels[key]
+    if key.startswith("tab:"):
+        return "table-" + labels[key]
     return key.lower().replace(":", "-")
 
 
@@ -420,7 +423,7 @@ class Reader:
             return page
         return (f"# {title}\n\n{author} · {revision} · [CC BY 4.0]({license_url})\n\n"
                 f"[Read online]({site}) · [PDF](paper.pdf) · [HTML for download](paper.html) · [LaTeX](paper.tex)"
-                " · [Reproducibility](checks/README.md)\n\n"
+                " · [Reproducibility](checks/README.md) · [Trace studies](trace-validation/README.md)\n\n"
                 f"## Contents\n\n{contents}\n\n{article}\n")
 
 

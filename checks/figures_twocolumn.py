@@ -45,7 +45,7 @@ def point(x,y,color):
 start('frontier',116)
 label(0,109,'A   Recovered work',7.6,ink,bold=True)
 label(128,109,'B   Second launch',7.6,ink,bold=True)
-label(0,98,'Expected GPU-seconds',6.6,muted)
+label(0,98,'Expected service (s)',6.6,muted)
 label(128,98,'First duration (s) at 1% risk',6.6,muted)
 stroke(121,3,121,115,line,.5)
 x=lambda t:15+48*t
@@ -78,7 +78,7 @@ x=lambda t:52+.9*t
 for t in [0,80,100,160,200]:
     stroke(x(t),11,x(t),68,line,.45,True)
     label(x(t),2,str(t),6.25,muted,'c')
-label(0,57,'Spare GPU',6.95,ink,'l',True)
+label(0,57,'Spare slot',6.95,ink,'l',True)
 rect(x(0),53,x(80)-x(0)-.7,12,teal)
 rect(x(80),53,x(200)-x(80),12,ink)
 label(x(40),57,'Job 1',6.65,'#ffffff','c',True)
@@ -105,7 +105,7 @@ with (BASE/'validation.csv').open(newline='') as src:
 sizes=[250,1000,4000,16000]
 start('validation',116)
 for offset,field,title,ticks,scale,ref,ref_label in [
-    (0,'true_work','A   Mean GPU-seconds',[0,10,20,30,40],1,27.24543,'Oracle'),
+    (0,'true_work','A   Mean service (s)',[0,10,20,30,40],1,27.24543,'Oracle'),
     (122,'true_risk','B   Mean long-delay risk',[0,.5,1,1.5,2],100,1,'Limit')]:
     label(offset+1,108,title,7.6,ink,'l',True)
     x=lambda i:offset+18+29*i

@@ -1,0 +1,6 @@
+sample,heads,chosen_targets,max_heads,top10_heads,multiple_targets,submitted_at_launch,model_gt30,model_gt30_exact,two_all_single
+heads,19126,1869,2366,8458,9803,18480,2515,83,19
+multi,456,123,57,254,272,418,84,5,4
+multi_quiet_day,79,58,7,31,32,73,13,2,2
+multi_queued,11,3,8,11,2,0,8,0,0
+strict_multi,0,0,0,0,0,0,0,0,0

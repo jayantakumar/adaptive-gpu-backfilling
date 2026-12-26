@@ -1,10 +1,10 @@
 # Reproducing the results
 
-Run commands from the repository root. The manuscript uses a one-episode delay criterion. Work is in GPU-seconds. Risk is the probability of exceeding the allowed delay. “Any” is the probability of a strictly positive delay.
+Run commands from the repository root. The manuscript uses a one-episode delay criterion. Work counts seconds spent on extras before the protected job could start with the spare free. Risk is the probability of exceeding the allowed delay. “Any” is the probability of a strictly positive delay.
 
 ## Setup
 
-Use Python 3.11 and the pinned [packages](requirements.txt). The regular checks use the aggregate results included in the repository. They need neither a GPU nor the raw Helios archive.
+Use Python 3.11 and the pinned [packages](requirements.txt). The regular checks use the aggregate results included in the repository. They need neither a GPU nor the original cluster traces.
 
 ~~~sh
 python3.11 -m venv .venv
@@ -24,6 +24,10 @@ The tests enumerate tied cases, solve independent probability-flow linear progra
 | Table 6 | [separate.py](separate.py) | [Release and extra sample counts](separate.csv) |
 | Section 15.3 | [ordered_full.py](ordered_full.py), [verify_v3.py](verify_v3.py) | [Full price grid](ordered_full.csv) and exact compression check |
 | Table 7 | [trace_states.py](trace_states.py), [release_gaps.py](release_gaps.py) | [Wait counts](trace_states.csv), [unit release gaps](release_gaps.csv) |
+| Section 16.2 | [openings.py](openings.py) | Exhaustive comparison on 10,880 paths with and without a placement constraint |
+| Section 16.4 | [Helios replay](../trace-validation/replay/helios_replay.py) | [Sequences](../trace-validation/replay/scores.csv) and [target reuse](../trace-validation/replay/concentration.csv) |
+| Section 16.5, Table 8 | [MIT Supercloud](../trace-validation/external/mit_waits.py) | [Counts by wait definition](../trace-validation/external/mit_waits.csv) and [placement sensitivity](../trace-validation/external/mit_node.csv) |
+| Section 16.6 | [Study planning](../trace-validation/design/planning.py) | [Proposed test and power calculations](../trace-validation/design/README.md) |
 
 ### Study design
 
@@ -58,3 +62,5 @@ make check PYTHON=.venv/bin/python
 ~~~
 
 The second script compares its reconstruction with the first script’s aggregate counts. The verification step builds the table rows in the build directory and compares them with [the published rows](../trace_rows.tex). Shared waits, unknown placement and eligibility, and the frozen completion-time assumption limit what the trace can identify.
+
+For the new trace analyses, follow the [Helios replay instructions](../trace-validation/replay/README.md#reproduce) and the [MIT Supercloud protocol](../trace-validation/external/README.md#reproduction-and-coverage). The repository contains only scripts and derived aggregates. The public data providers retain their own license terms.

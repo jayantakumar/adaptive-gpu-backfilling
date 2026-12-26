@@ -1,35 +1,37 @@
-# Adaptive GPU backfilling under a delay budget
+# Learning when to stop backfilling under a delay budget
 
-**Zeno Sama** · Working paper · Third revision · 26 December 2026
+**Zeno Sama** · Working paper · Fourth revision · 26 December 2026
 
 **[Read the paper online](https://jayantakumar.github.io/adaptive-gpu-backfilling/)** · [Two-column PDF](https://jayantakumar.github.io/adaptive-gpu-backfilling/paper.pdf) · [GitHub Markdown](paper.md) · [Offline HTML](paper.html) · [LaTeX](paper.tex) · [Reproduce the results](checks/README.md) · [Citation](CITATION.cff)
 
-A job needs two GPUs. One is free. Should the scheduler let smaller jobs use it until the next GPU becomes available? Each completed backfill offers a fresh choice. The scheduler wants to recover useful service while keeping the chance of a long delay to the waiting job below a single limit across all those choices.
+A repair needs two technicians together. One is free. Should that technician wait or take a short assignment? If the assignment ends before a second technician becomes available, the team can try another. The question is when to stop, given one limit on the probability of delaying the repair.
 
-**The first two releases matter.** Suppose an extra job runs until second 200 and the first busy GPU frees up at second 100. If another GPU frees up at 115, the waiting job loses 15 seconds. If that release comes at 190, it loses 90 seconds. The same backfill earns the same pre-opening service in both cases. Only one case breaches a 60-second allowance.
+**Two times determine the delay.** Call the earliest start with the spare worker available $A$, and the earliest start without that worker $B$. If a small job is still running at $A$ and finishes at $E$, the protected job starts at the earlier of $B$ and $E$. Otherwise it starts at $A$.
 
-![The first busy GPU is released at 100 seconds. The two possible second releases lead to 15 or 90 seconds of delay.](figures/timing.png)
+Suppose $A=100$ and the spare is working until second 200. If another team can start at second 115, the delay is 15 seconds. If it can start only at 190, the delay is 90 seconds. Both scenarios recover 100 seconds of service. Only one breaches a 60-second allowance.
+
+![Two timelines show the same 100 seconds of recovered service and either 15 or 90 seconds of delay.](figures/timing.png)
 
 ## Results
 
 - **Known runtime laws.** [Theorem 1](paper.md#theorem-1) reduces the problem to optimal stopping. A mixture of two tie rules can attain the optimum at a positive risk budget.
 - **When simple pricing suffices.** [Proposition 1](paper.md#proposition-1) characterizes when one-step decisions solve every priced subproblem. [Proposition 2](paper.md#proposition-2) exhibits a family where changing price once can beat any lottery over a single price and launch cap by a factor of order $1/\epsilon$.
-- **How much history to collect.** [Theorems 2–4](paper.md#theorem-2) separate the costs of learning the running jobs and the backfills. Write $b$ for the number of original jobs, $K$ for the cap on launches, $\epsilon$ for the allowed probability of a long delay, and $\eta$ for the permitted loss of normalized service. Up to logarithms the sufficient individual sample counts are
+- [Theorem 3](paper.md#theorem-3) separates the number of independent opening pairs from the number of backfill durations needed to learn the policy. Let $K$ be the launch cap, $\epsilon$ the allowed probability of a long delay, and $\eta$ the permitted loss in normalized expected service. The sufficient sample sizes, up to logarithmic factors, are
 
 ~~~math
-m_X=\widetilde O\left(\frac{b}{\epsilon\eta^2}\right),\qquad
+m_Q=\widetilde O\left(\frac{1}{\epsilon\eta^2}\right),\qquad
 m_U=\widetilde O\left(\frac{K}{\epsilon\eta^2}\right).
 ~~~
 
-The learner competes with an oracle at the same risk budget. The [lower bounds](paper.md#theorem-4) match separately in a regime allowing sufficiently short jobs. The sufficient constants are large. The guarantee is about a single protected start, averaged over fresh episodes.
+The opening-pair count $m_Q$ is independent of $K$ even inside logarithms. For $b$ fresh independent original jobs, constructing these pairs takes $b m_Q$ original durations. [Theorem 4](paper.md#theorem-4) and [Corollary 1](paper.md#corollary-1) give separate matching lower bounds up to logarithms in a small-budget regime that allows short jobs. The sufficient constants can be large.
 
 ## When does planning help?
 
-In an [exact five-GPU example](paper.md#sec-example), conditioning the second launch on the first job’s duration raises recovered work from 59.44 to 84.34 GPU-seconds at a 1% risk limit. A local rule attains the optimum too.
+In an [exact five-server example](paper.md#sec-example), adapting the second launch to the first duration raises expected service from 59.44 to 84.34 seconds. Both policies keep the probability of a delay over one minute at or below 1%. The chance of **any** delay rises from 2.23% to 11.55%. A one-step rule attains the optimum in this example.
 
 ![Optimal and fixed-count frontiers, and the second-launch decision for each first duration.](figures/frontier.png)
 
-On a different [synthetic workload](paper.md#sec-known), 100 paired fits with 16,000 validation episodes per fit gave the following results for the same 30 candidate prices. Work is in GPU-seconds. The budget applies to delays longer than 30 seconds.
+On a different [synthetic workload](paper.md#sec-known), 100 paired fits with 16,000 validation episodes per fit gave the following results for the same 30 candidate prices. Work is measured in seconds of service before the protected job could have started with the spare idle. The budget applies to delays longer than 30 seconds.
 
 | Risk budget | Dynamic program | Local rule | Paired difference (SE) | Chance of any delay, DP / local |
 | ---: | ---: | ---: | ---: | ---: |
@@ -39,18 +41,29 @@ On a different [synthetic workload](paper.md#sec-known), 100 paired fits with 16
 
 At 1%, changing the statistical test gained 1.834 seconds on average, while the two scheduling rules nearly tied. At 4%, planning recovered more work and increased the frequency of delays. See [calibration](paper.md#sec-order), [sensitivity to budget](paper.md#table-5) and the [paired results](checks/sweep.csv).
 
+## Application to GPU scheduling
+
+[Section 16](paper.md#sec-scope) shows how to calculate the two openings when a job needs two GPUs on the same node. The first two individual GPU releases can give the wrong answer.
+
+- [Helios](trace-validation/replay/README.md) contains 456 matching sequences of consecutive launches. Choosing the earliest submitted common target for each sequence gives 123 distinct waiting jobs.
+- [MIT Supercloud](trace-validation/external/README.md#full-mit-accounting-check) contains 12,378 screened waits after eligibility. Of those, 533 have repeated start times of smaller jobs on the node the waiting job eventually used.
+
+The two screens use different criteria. Neither identifies how much delay a policy caused. The [trace study](trace-validation/README.md) provides scripts, aggregate data, limitations and a [prospective test plan](trace-validation/design/README.md).
+
 ## Scope and status
 
-The model assumes one discretionary GPU, immediate decisions, independent backfill durations and permanent stopping once the scheduler declines a job. The risk guarantee is marginal. Allowing a scheduler to wait and reconsider changes the problem. The [Helios screen](paper.md#sec-scope) counts compatible trace configurations and cannot establish causal effects or cluster throughput.
+The model protects one start with one server available for backfilling. It assumes immediate decisions, permanent stopping, independent backfill durations and opening times unaffected by earlier use of the server. The risk limit averages over fresh episodes and policy randomization. Allowing the scheduler to wait and reconsider changes the problem. The theorem gives no queue-wide throughput guarantee.
 
 This is an AI-assisted working paper. The [Methods section](paper.md#methods) describes the role of generative AI in the research, code, writing and internal reviews. Independent human verification and production evaluation remain outstanding.
 
 ## Citation and reuse
 
-> Zeno Sama. [*Adaptive GPU backfilling under a delay budget*](https://jayantakumar.github.io/adaptive-gpu-backfilling/). Working paper, third revision, 26 December 2026.
+> Zeno Sama. [*Learning when to stop backfilling under a delay budget*](https://jayantakumar.github.io/adaptive-gpu-backfilling/). Working paper, fourth revision, 26 December 2026.
 
 - **Paper and figures.** The manuscript, reading editions and original figures are available under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). See the [license text](LICENSE).
 - **Code.** The experiments, checks, build tools and HTML reader software use the [MIT License](LICENSES/MIT.txt).
+
+The [previous revision](https://github.com/jayantakumar/adaptive-gpu-backfilling/tree/ad1c4a7f309604a29dde116642b7201f74368177) was titled *Adaptive GPU backfilling under a delay budget*.
 
 Third-party materials retain their own terms. See [CITATION.cff](CITATION.cff) for machine-readable metadata.
 
@@ -64,7 +77,7 @@ python3.11 -m venv .venv
 make check PYTHON=.venv/bin/python
 ~~~
 
-To rebuild the paper, install TeX Live with acmart and balance, Poppler with pdftoppm, Node.js, npm and Python 3.10 or later. The Makefile installs KaTeX 0.16.22 under the ignored build folder. Figures are already included.
+To rebuild the paper, install TeX Live with acmart, balance and needspace, Poppler with pdftoppm, Node.js, npm and Python 3.10 or later. The Makefile installs KaTeX 0.16.22 under the ignored build folder. Figures are already included.
 
 ~~~sh
 make pdf             # Write build/paper.pdf

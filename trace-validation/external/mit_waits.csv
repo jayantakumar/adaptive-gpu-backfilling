@@ -1,0 +1,13 @@
+clock,filter,waits,zero_times,one_time,two_or_more_times,with_tied_starts,repeats_only_tied,target_single_pairs
+submit,all,13173,6792,395,5986,5304,63,1180189
+submit,flag8,13173,8045,644,4484,4156,210,490653
+submit,same_node,13173,12070,544,559,440,256,4392
+submit,both,13173,12701,252,220,98,70,1395
+eligible,all,12378,6072,398,5908,5224,64,1135450
+eligible,flag8,12378,7329,641,4408,4083,211,472360
+eligible,same_node,12378,11309,536,533,432,255,4171
+eligible,both,12378,11925,248,205,95,70,1276
+eligible_late,all,12378,6077,395,5906,5218,63,1135047
+eligible_late,flag8,12378,7333,639,4406,4077,210,471971
+eligible_late,same_node,12378,11311,534,533,432,255,4169
+eligible_late,both,12378,11926,247,205,95,70,1275

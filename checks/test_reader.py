@@ -46,8 +46,11 @@ def audit(directory):
     assert all(f'equation-{i}' in data.ids for i in range(1,9))
     assert all(f'theorem-{i}' in data.ids for i in range(1,5))
     assert all(f'proposition-{i}' in data.ids for i in range(1,4))
-    assert all(f'bib-b{i}' in data.ids for i in range(1,20))
-    assert data.counts['table']==9 and data.counts['img']==3
+    assert all(f'bib-b{i}' in data.ids for i in range(1,21))
+    assert data.counts['table']==10 and data.counts['img']==3
+    assert {'corollary-1','table-8','sec-model','sec-scope'} <= set(data.ids)
+    assert 'Fourth revision' in page and 'Fourth revision' in md
+    assert '12,378' in page and '19,126' in md
     assert data.counts['math']>=700 and not data.counts['merror']
     assert 'katex-error' not in page and '@@' not in page
     assert data.charts==[(directory/f'figures/{name}.png').read_bytes() for name in ['frontier','timing','validation']]
